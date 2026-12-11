@@ -1,6 +1,6 @@
 {
   "name": "aigoal-skills",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "AIGOAL 学员用的 skills：find-viral（找爆款：抖音、TikTok、IG、FB、YouTube、Meta 广告资料库）、guide-explainer（外星人科普那种对话科普片剧本，纯科普或带货）、video-reverse（照爆款做同款，写 Seedance 提示词）、thai-ad（泰式搞笑广告剧本 + 画布）、drama（剧情广告剧本，不好笑会诊断再改）、hook（开头 3 秒钩子 + 口播稿 + 广告钩子测试）、character-sheet（人物角色卡）、lead-magnet（想 lead magnet 并做成 PDF）、aigoal-landing（落地页）、aigoal-social（排程发片）、aigoal-whatsapp（WhatsApp 跟进讯息）。",
   "author": {
     "name": "AIGOAL"

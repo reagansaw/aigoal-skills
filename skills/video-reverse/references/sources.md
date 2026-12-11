@@ -9,6 +9,7 @@
 | [dexhunter/seedance2-skill](https://github.com/dexhunter/seedance2-skill) | MIT | 即梦多模态上限、@视频 参考运镜写法、视频编辑写法、音乐卡点 |
 | [liangdabiao/make-prompt-seedance2](https://github.com/liangdabiao/make-prompt-seedance2) | 未标授权（仅供学习交流） | 只借思路：一次只改一处、先出小样、废片排查 |
 | [liangdabiao/ecom-video-seedance-prompt](https://github.com/liangdabiao/ecom-video-seedance-prompt) | 未标授权 | 只借思路：镜头卡字段、难还原元素、自然流 / 付费流 |
+| [JuneYaooo/rea-video](https://github.com/JuneYaooo/rea-video) | Apache-2.0 | 2026-12：一张图看全片、量语速和各人讲几成、看到的和推断的分开写、音效对字卡的密度、Seedance 七条（见 seedance-rules 最后一节）。代码没有搬，用 ffmpeg 自己写 |
 | [dingtom336-gif/viral-video-replicator](https://github.com/dingtom336-gif/viral-video-replicator) | README 写 MIT | 只借思路：换产品时把旧产品字眼泛化、衣服锁定句 |
 
 有冲突的地方我们的取舍：不写 4K / 电影级（真人写实会变塑料，CG 大片例外）；不叫 Seedance 在画面里写字；中文提示词用中文运镜词。
