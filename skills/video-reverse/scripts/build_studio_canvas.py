@@ -24,6 +24,10 @@
     开头写一行「型号：Seedance 2.5」就用 2.5 (一段 4–30 秒)；没写用 Seedance 2.0 (4–15 秒)
     同一行可以再写档位和画质，例如「型号：Seedance 2.5 · flash · 480p」(默认 720p)
 """
+import sys as _sys
+for _f in (_sys.stdout, _sys.stderr):   # Windows 的终端预设不是 UTF-8，印中文会出错
+    try: _f.reconfigure(encoding="utf-8")
+    except Exception: pass
 import json
 import mimetypes
 import os
@@ -109,7 +113,7 @@ def parse(md_path):
     mv = re.search(r"^型号[：:].*?(2\.5|2\.0)", text, re.M)
     mline = re.search(r"^型号[：:].*$", text, re.M)
     mres = re.search(r"(480p|720p|1080p)", mline.group(0)) if mline else None
-    mtier = re.search(r"\b(flash|fast|hd|pro)\b", mline.group(0), re.I) if mline else None
+    mtier = re.search(r"\b(flash|fast|standard|hd|pro)\b", mline.group(0), re.I) if mline else None
     return {
         "title": title.group(1).strip() if title else os.path.basename(md_path),
         "ratio": ratio.group(1) if ratio else "9:16",
@@ -314,6 +318,9 @@ def build(plan, uploaded):
             "status": "idle", "resultUrl": None, "resultUrls": [], "selectedResultIndex": 0, "historyId": None,
         })
         edge(tid, vid, "prompt")
+        # 每个影片格旁边贴一张便条写第几段，画布上一眼找得到
+        hp = [x.strip() for x in s["head"].split(" · ")]
+        node(f"seg{s['n']}_tag", "stickyNote", 1920, vy, f"第 {s['n']} 段", {"text": "# " + hp[0] + "\n\n" + "\n".join(hp[1:])}, 340, 200)
         for n, k in refs:
             if k in asset_node:
                 edge(asset_node[k], vid, "first-frame" if s["first_frame"] and n == 1 else f"ref-image-{n}")
@@ -362,7 +369,7 @@ def main():
 
     k = key(plan["base"])
     cache_path = os.path.join(plan["base"], ".studio_canvas.json")
-    cache = json.load(open(cache_path)) if os.path.isfile(cache_path) else {}
+    cache = json.load(open(cache_path, encoding="utf-8")) if os.path.isfile(cache_path) else {}
     cache.setdefault("uploads", {})
     uploaded = {}
     for a in plan["assets"].values():
@@ -371,11 +378,13 @@ def main():
             if stamp not in cache["uploads"]:
                 print(f"上传 {os.path.basename(a['file'])} …")
                 cache["uploads"][stamp] = upload(k, a["file"])
-                json.dump(cache, open(cache_path, "w"), ensure_ascii=False, indent=1)
+                json.dump(cache, open(cache_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
             uploaded[a["file"]] = cache["uploads"][stamp]
 
     nodes, edges = build(plan, uploaded)
-    wid = cache.get("workflow_id") if "--update" in sys.argv else None
+    mdkey = os.path.basename(md)
+    cache.setdefault("workflows", {})   # 一份 md 一张画布：同一个文件夹里搭两份 md，--update 才不会盖错
+    wid = (cache["workflows"].get(mdkey) or (cache.get("workflow_id") if not cache["workflows"] else None)) if "--update" in sys.argv else None
     if wid:
         cur = call(k, "get_workflow", workflow_id=wid)
         cur = cur.get("workflow", cur)
@@ -383,16 +392,21 @@ def main():
         for n in nodes:
             o = old.get(n["id"])
             oc = o["data"]["config"] if o else {}
-            if o and (oc.get("resultUrl") or oc.get("historyId") or oc.get("status") == "running"):
+            is_upload = "fileupload" in (str(n.get("type", "")) + str(n.get("data", {}).get("type", ""))).lower()
+            if o and is_upload:
+                # 上传格不保留旧结果：素材换了档案（同一个图号换成新图）就要用新上传的那张
+                n["position"] = o.get("position", n["position"])
+            elif o and (oc.get("resultUrl") or oc.get("historyId") or oc.get("status") == "running"):
                 keep = {f: oc[f] for f in RESULT_FIELDS if f in oc}
                 n["data"]["config"] = {**n["data"]["config"], **keep}
-                n["position"] = o.get("position", n["position"])
+                # 位置不保留：段的顺序变了（中间插一段）时，旧位置会跟提示词格、标签错开一行
     res = call(k, "save_workflow", **({"workflow_id": wid} if wid else {}),
                name=plan["title"], nodes=nodes, edges=edges)
     if "workflow_id" not in res:
         sys.exit(f"建画布失败: {res}")
     cache["workflow_id"], cache["edit_url"] = res["workflow_id"], res.get("edit_url")
-    json.dump(cache, open(cache_path, "w"), ensure_ascii=False, indent=1)
+    cache["workflows"][mdkey] = res["workflow_id"]
+    json.dump(cache, open(cache_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     v = call(k, "validate_workflow", workflow_id=res["workflow_id"])
     val = v.get("validation", {})
     print(f"\n画布{'已更新' if wid else '已建好'}：{res.get('edit_url')}")

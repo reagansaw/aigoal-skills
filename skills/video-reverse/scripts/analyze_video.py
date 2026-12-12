@@ -18,6 +18,10 @@
 
     python3 analyze_video.py --measure 输出目录      填好 lines.tsv 的「谁」之后重算各人讲几成、各人语速
 """
+import sys as _sys
+for _f in (_sys.stdout, _sys.stderr):   # Windows 的终端预设不是 UTF-8，印中文会出错
+    try: _f.reconfigure(encoding="utf-8")
+    except Exception: pass
 import argparse
 import json
 import math

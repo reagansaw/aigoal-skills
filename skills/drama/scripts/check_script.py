@@ -13,6 +13,10 @@
 
 只用标准库，不连网，不改文件。它只会算和找，讲不讲得通、好不好笑还是要人看。
 """
+import sys as _sys
+for _f in (_sys.stdout, _sys.stderr):   # Windows 的终端预设不是 UTF-8，印中文会出错
+    try: _f.reconfigure(encoding="utf-8")
+    except Exception: pass
 import re
 import sys
 

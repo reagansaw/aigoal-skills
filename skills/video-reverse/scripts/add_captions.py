@@ -14,6 +14,10 @@
 画面放大到 1080×1920；字幕放在画面约 2/3 的高度，避开抖音 / Reels 底下的按钮和文案。
 同时出一份 .srt，想在剪映里改字、换字体，就把它拖进剪映（文本 → 本地字幕）。
 """
+import sys as _sys
+for _f in (_sys.stdout, _sys.stderr):   # Windows 的终端预设不是 UTF-8，印中文会出错
+    try: _f.reconfigure(encoding="utf-8")
+    except Exception: pass
 import argparse, difflib, json, os, re, shutil, subprocess, sys, tempfile, unicodedata
 
 W, H = 1080, 1920
@@ -59,7 +63,7 @@ def whisper_segments(video, lang, tmp):
     js = os.path.join(tmp, os.path.splitext(os.path.basename(video))[0] + ".json")
     if not os.path.exists(js):
         return None
-    return [(s["start"], s["end"], s["text"]) for s in json.load(open(js))["segments"]]
+    return [(s["start"], s["end"], s["text"]) for s in json.load(open(js, encoding="utf-8"))["segments"]]
 
 
 def align(lines, segs):

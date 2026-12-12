@@ -20,6 +20,10 @@ posts.json：一个阵列，每一帖一个物件，例如
 
 只用 Python 标准库。钥匙不要写进任何档案、不要印出来。
 """
+import sys as _sys
+for _f in (_sys.stdout, _sys.stderr):   # Windows 的终端预设不是 UTF-8，印中文会出错
+    try: _f.reconfigure(encoding="utf-8")
+    except Exception: pass
 import argparse
 import json
 import mimetypes
@@ -119,11 +123,20 @@ def cmd_pages(args):
 # ---------- upload ----------
 
 def to_jpeg(path):
-    """IG 照片只收 JPEG：PNG / HEIC 先用 Mac 的 sips 转。"""
+    """IG 照片只收 JPEG：PNG 先转。先用 Pillow（Mac、Windows 都有），没有再用 Mac 的 sips。"""
     out = os.path.splitext(path)[0] + ".upload.jpg"
-    if os.system(f'sips -s format jpeg "{path}" --out "{out}" >/dev/null 2>&1') != 0 or not os.path.exists(out):
-        sys.exit(f"{path} 不是 JPG，转档失败：请先存成 .jpg 再上传")
-    return out
+    try:
+        from PIL import Image
+        Image.open(path).convert("RGB").save(out, "JPEG", quality=92)
+        return out
+    except Exception:
+        pass
+    if sys.platform == "darwin":
+        import subprocess
+        r = subprocess.run(["sips", "-s", "format", "jpeg", path, "--out", out], capture_output=True)
+        if r.returncode == 0 and os.path.exists(out):
+            return out
+    sys.exit(f"{path} 不是 JPG，转不了：请先存成 .jpg 再上传（或先装 Pillow：pip install pillow）")
 
 
 def upload_video(args, path):

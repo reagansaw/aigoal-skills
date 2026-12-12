@@ -1,0 +1,83 @@
+---
+name: ip-check
+description: 安装检查：看 AI IP Skills 包有没有装好、缺什么工具、studio 钥匙通不通，一样一样讲怎么补。上课前和第一次用的时候跑。用户说「帮我检查装好了没有」「装好了吗」「用不了」「skill 找不到」「检查安装」「课前检查」时用。
+---
+
+# 安装检查：上课前先跑一次
+
+用户多数第一次用 AI，看不懂术语和报错。讲话照 `../ip-0-producer/references/plain-talk.md`。
+
+三条最要紧的：**你自己去查，不要问他有没有装；缺的东西一次只教他补一样；不把英文报错贴给他。**
+
+## 第 0 步：先认电脑
+
+自己查这台是 Mac 还是 Windows（看系统资料，或跑 `uname`；跑不了多半是 Windows）。之后**只讲这一种电脑的做法**，另一种不要提。
+
+## 第 1 步：帮手在不在
+
+在可用的 skill 清单里找：
+
+- 剧组 10 个：`ip-0-producer` 到 `ip-9-post`
+- 背后的：`thai-ad`、`drama`、`guide-explainer`、`hook`、`find-viral`、`video-reverse`、`character-sheet`、`aigoal-studio`、`drama-edit`
+- 拿客人的：`lead-magnet`、`aigoal-landing`、`aigoal-whatsapp`、`aigoal-social`、`read-data`
+
+缺的话：请他照课前安装页的第 2 步再做一次，然后**开一个新的对话**。
+
+## 第 2 步：工具
+
+| 查什么 | Mac 怎么查 | Windows 怎么查 | 没有的话，请他打 |
+|---|---|---|---|
+| Python | `python3 --version` | `python --version`（出现微软商店或没有版本号，就是没有） | Mac：`brew install python`　Windows：`winget install Python.Python.3.12` |
+| ffmpeg | `ffmpeg -version` | 一样 | Mac：`brew install ffmpeg`　Windows：`winget install Gyan.FFmpeg` |
+| Pillow | `python3 -c "import PIL"` | `python -c "import PIL"` | Mac：`pip3 install pillow`　Windows：`pip install pillow` |
+| Git（只有 Windows 要） | 不用查 | `git --version` | `winget install Git.Git` |
+
+- Mac 打 `brew` 讲找不到：要先装 Homebrew，中间会问电脑的开机密码，打的时候屏幕不会显示，是正常的。带他一步一步做。
+- Windows 先查 Git，没有就第一个装它：有了它，你在 Windows 跑指令的方式才跟 Mac 一样，后面搭画布才不会出错。
+- Windows 打 `winget` 讲找不到：请他打开 Microsoft Store，搜「应用安装程序」（App Installer）更新一次。还不行就算「上课时老师帮你弄」。
+- 公司的电脑不让装东西：不要一直试。讲「这台电脑被公司锁住了，请带一台自己可以装东西的电脑」。
+- Windows 刚装完，要**把 Claude 整个关掉再开**，新装的工具才找得到。
+- 你自己能装的（Pillow），先问一句「我帮你装，可以吗？」，他说好就直接装。
+- 这三样是搭画布、看片、剪辑才要的。只做角色卡、写剧本用不到。上课当天来不及，就讲「可以先上课，这一样下午才用到」。
+
+## 第 3 步：studio 钥匙
+
+用白话讲：「钥匙是一串密码，有了它我才可以帮你在 studio 里搭东西。」
+
+- 看环境变量 `AIGOAL_API_KEY` 或 `AIGOAL_STUDIO_KEY` 有没有值。**只讲有或没有，绝对不把钥匙印出来。**
+- 有的话，照 `../aigoal-studio/SKILL.md`「连不上的时候」那一节打一次不花点数的请求，看通不通。
+- 没有：这不算没装好。讲「上课时才需要，到时候登入 studio.aigoal.ai，在 Billing → API Keys 建一把，贴给我就可以」。
+
+## 第 4 步：要带的东西
+
+问一次：
+
+- 你的照片：正面、侧面、微笑露齿，各一张，原图、没修过
+- 产品和店面的照片
+- 一段 14 秒左右的语音（安静的地方，用平常讲话的样子）
+- 电脑和充电器
+
+## 讲结果
+
+只用下面这个样子，不加别的：
+
+```
+你的电脑：Windows
+
+✅ 剧组的帮手：都在
+✅ Python
+❌ ffmpeg：还没有（剪片时要用）
+⏳ studio 钥匙：上课时再做
+
+现在只要做一样：
+把下面这一行贴给我，按 Enter
+winget install Gyan.FFmpeg
+
+做好了跟我讲「好了」，我再检查一次。
+```
+
+- 全部打勾：讲「可以上课了 🎉」，再教第一句：**「我要做我的 AI IP」**。
+- 有缺的：只讲最要紧的一样。他讲「好了」就重新检查。
+- 同一样试了两次还不行：不要再试第三次。讲「这一样上课时老师帮你弄」，把你看到的问题用一句白话写下来，请他截图带去。
+- 用户讲「更新帮手」「装新版」：照课前安装页第 2 步那段话再做一次，新的会盖掉旧的，然后开一个新的对话。
+- 你跑不了指令的地方（网页版）：照实讲「在这里我查不到你电脑装了什么，只能确认帮手在不在」。

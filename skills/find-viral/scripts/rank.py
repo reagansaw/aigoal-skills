@@ -17,6 +17,10 @@
   4. 广告（有 days）       → 分数 = days + 2 × variants                 （标「广告」）
   都没有 → 列在「算不出」，不硬排。
 """
+import sys as _sys
+for _f in (_sys.stdout, _sys.stderr):   # Windows 的终端预设不是 UTF-8，印中文会出错
+    try: _f.reconfigure(encoding="utf-8")
+    except Exception: pass
 import argparse
 import csv
 import statistics

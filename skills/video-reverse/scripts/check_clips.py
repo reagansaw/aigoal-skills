@@ -13,6 +13,10 @@
 画面有没有变脸、多了眼镜、logo 走样，要由 Claude 打开画面条和素材图一起看（脚本不会判断）。
 只用 Python 标准库 + ffmpeg。
 """
+import sys as _sys
+for _f in (_sys.stdout, _sys.stderr):   # Windows 的终端预设不是 UTF-8，印中文会出错
+    try: _f.reconfigure(encoding="utf-8")
+    except Exception: pass
 import argparse
 import difflib
 import os

@@ -3,6 +3,10 @@
 
 只用 Python 标准库 + ffmpeg。被 assemble.py 和 check_clips.py 引用，不用单独跑。
 """
+import sys as _sys
+for _f in (_sys.stdout, _sys.stderr):   # Windows 的终端预设不是 UTF-8，印中文会出错
+    try: _f.reconfigure(encoding="utf-8")
+    except Exception: pass
 import json
 import os
 import re
@@ -83,10 +87,10 @@ def clips_from_canvas(plan, dest):
         url = urls[i] if 0 <= i < len(urls) else urls[-1]
         out = os.path.join(dest, f"第{s['n']}段.mp4")
         mark = out + ".url"
-        if not (os.path.exists(out) and os.path.exists(mark) and open(mark).read() == url):
+        if not (os.path.exists(out) and os.path.exists(mark) and open(mark, encoding="utf-8").read() == url):
             print(f"  第 {s['n']} 段：下载中…")
             urllib.request.urlretrieve(url, out)
-            open(mark, "w").write(url)
+            open(mark, "w", encoding="utf-8").write(url)
         found[s["n"]] = out
     return found
 

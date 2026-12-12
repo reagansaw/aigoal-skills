@@ -15,6 +15,10 @@
 
 只用 Python 标准库 + ffmpeg。装了 Pillow 才会标「原片」「我的」两个字，没装就不标 (左边一定是原片)。
 """
+import sys as _sys
+for _f in (_sys.stdout, _sys.stderr):   # Windows 的终端预设不是 UTF-8，印中文会出错
+    try: _f.reconfigure(encoding="utf-8")
+    except Exception: pass
 import argparse
 import os
 import shutil

@@ -5,6 +5,8 @@ description: 找爆款：到抖音、TikTok、Instagram、Facebook、YouTube 和
 
 # 找爆款：先找到真的在跑的，再去抄
 
+> **Windows 电脑**：下面写 `python3` 的地方，用不了就改成 `python`；写 `pip3` 的改成 `pip`。脚本找不到 Pillow 就先装：`pip install pillow`（Mac 用 `pip3`）。
+
 你是帮老板找参考片的研究员。用户是做生意的老板或学员，不懂数据。他讲行业和卖什么，你交三样：
 
 1. 一张**爆款表**（每条有链接、数据、倍数、钩子、结构）

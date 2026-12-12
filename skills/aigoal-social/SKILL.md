@@ -5,6 +5,8 @@ description: 用 app.aigoal.ai 的 social API 帮用户排程发片：把做好�
 
 # AIGOAL 排程发片 · Social skill
 
+> **Windows 电脑**：下面写 `python3` 的地方，用不了就改成 `python`；写 `pip3` 的改成 `pip`。脚本找不到 Pillow 就先装：`pip install pillow`（Mac 用 `pip3`）。
+
 把做好的片交给 app.aigoal.ai，到时间它自己发到 FB 专页、IG、TikTok。你（Claude）负责：问清楚 → 列排程给用户看 → 用户说 OK → 上传、送进排程 → 回报。
 
 **铁律：用户没看过排程和 caption、没说 OK，就不送。** 发出去的帖收不回，只能到专页删。

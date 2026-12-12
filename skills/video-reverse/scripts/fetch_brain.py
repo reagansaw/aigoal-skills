@@ -10,6 +10,10 @@
 钥匙: 环境变量 AIGOAL_STUDIO_KEY 或 AIGOAL_API_KEY，或 .env 文件。没有钥匙就用 references/studio-brain-snapshot.md。
 输出存进 <输出文件夹>/大脑/，并在终端印出重点。
 """
+import sys as _sys
+for _f in (_sys.stdout, _sys.stderr):   # Windows 的终端预设不是 UTF-8，印中文会出错
+    try: _f.reconfigure(encoding="utf-8")
+    except Exception: pass
 import argparse
 import json
 import os
