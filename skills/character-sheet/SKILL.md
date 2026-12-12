@@ -13,11 +13,11 @@ AI 视频最常出事的是**人物走样**：换一个镜头就换一张脸、�
 
 只用文字生成：
 
-![文字生成的角色卡](examples/示例-文字生成.jpg)
+![文字生成的角色卡](examples/example-from-text.jpg)
 
 用一张半身照做（左边是输入的照片）：
 
-<img src="examples/示例-输入照片.jpg" width="200"> <img src="examples/示例-照片生成.jpg" width="560">
+<img src="examples/example-input-photo.jpg" width="200"> <img src="examples/example-from-photo.jpg" width="560">
 
 | 格 | 拍什么 | 用来定什么 |
 |---|---|---|
