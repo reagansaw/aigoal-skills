@@ -5,7 +5,7 @@ description: 做人物角色卡（character sheet）：每个人物一张 16:9 �
 
 # 角色卡：先把人物定下来，再出片
 
-> **Windows 电脑**：下面写 `python3` 的地方，用不了就改成 `python`；写 `pip3` 的改成 `pip`。脚本找不到 Pillow 就先装：`pip install pillow`（Mac 用 `pip3`）。
+> **Windows 电脑**：下面写 `python3` 的地方一律打 `py -3`，写 `pip3` 的打 `py -3 -m pip`（Windows 上直接打 `python` 常会撞到微软商店的空壳，讲找不到）。脚本找不到 Pillow 就先装：`py -3 -m pip install pillow`（Mac 用 `pip3 install pillow`）。
 
 AI 视频最常出事的是**人物走样**：换一个镜头就换一张脸、衣服颜色变了、背面跟正面对不上。解法是出片前先给每个人物做一张角色卡，之后每一段都拿它当参考图。
 

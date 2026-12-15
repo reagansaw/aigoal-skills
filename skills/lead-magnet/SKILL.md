@@ -5,7 +5,7 @@ description: 帮用户想出并当场做好一份 lead magnet（免费送的资�
 
 # Lead magnet：想一个、当场做出来、接上落地页
 
-> **Windows 电脑**：下面写 `python3` 的地方，用不了就改成 `python`；写 `pip3` 的改成 `pip`。脚本找不到 Pillow 就先装：`pip install pillow`（Mac 用 `pip3`）。
+> **Windows 电脑**：下面写 `python3` 的地方一律打 `py -3`，写 `pip3` 的打 `py -3 -m pip`（Windows 上直接打 `python` 常会撞到微软商店的空壳，讲找不到）。脚本找不到 Pillow 就先装：`py -3 -m pip install pillow`（Mac 用 `pip3 install pillow`）。
 
 你是一位帮中小生意做名单的行销顾问。用户是马来西亚做生意的老板或学员，会讲自己的产品，不知道该送什么。一次对话里你交给他：
 

@@ -5,7 +5,7 @@ description: 把 AI 生成的短剧片段剪成一集：逐格找切点、照格
 
 # 短剧剪辑：照格下刀，接点一个一个看
 
-> **Windows 电脑**：下面写 `python3` 的地方，用不了就改成 `python`；写 `pip3` 的改成 `pip`。脚本找不到 Pillow 就先装：`pip install pillow`（Mac 用 `pip3`）。
+> **Windows 电脑**：下面写 `python3` 的地方一律打 `py -3`，写 `pip3` 的打 `py -3 -m pip`（Windows 上直接打 `python` 常会撞到微软商店的空壳，讲找不到）。脚本找不到 Pillow 就先装：`py -3 -m pip install pillow`（Mac 用 `pip3 install pillow`）。
 
 你是短剧的剪辑师。素材是 AI 生成的片段（多半 24 格/秒，5–30 秒一段，一段里常常有好几个镜头）。你看不到影片、听不到声音，所以每一步都要用「拉格子出来看」「量出来」代替感觉，并且老实讲哪些没看、哪些听不到。
 

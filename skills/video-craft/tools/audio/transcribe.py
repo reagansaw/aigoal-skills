@@ -23,7 +23,7 @@ def mlx(wav, out_json, lang, prompt):
 MODEL = "large-v3"
 def faster(wav, out_json, lang, prompt):
     try: from faster_whisper import WhisperModel
-    except ImportError: sys.exit("没有 faster-whisper。Windows 先跑：python tools/audio/setup_win.py main（Mac 跑 bash tools/audio/setup.sh）")
+    except ImportError: sys.exit("没有 faster-whisper。Windows 先跑：py -3 tools/audio/setup_win.py main（Mac 跑 bash tools/audio/setup.sh）")
     m = WhisperModel(MODEL, device="cpu", compute_type="int8")
     segs, _ = m.transcribe(wav, language=lang, word_timestamps=True, initial_prompt=prompt or None, condition_on_previous_text=False)
     data = {"language": lang, "segments": [{"start": s.start, "end": s.end, "text": s.text, "words": [{"word": w.word, "start": w.start, "end": w.end, "probability": w.probability} for w in (s.words or [])]} for s in segs]}

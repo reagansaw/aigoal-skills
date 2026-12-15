@@ -2,7 +2,7 @@
 """逐帧抠像（只抠人）。macOS 用 Apple Vision；Windows / Linux 自动改用 rembg（birefnet-portrait，见 vision_fallback.py）。
 只抠要用的那一段——Mac Vision 75 帧约 1 分钟；rembg 没显卡时每帧几秒，更要只抠那一小段。
 前置（macOS）：swiftc -O personmatte.swift -o personmatte        （同目录）
-前置（Windows / Linux）：python -m pip install "rembg[cpu]" pillow
+前置（Windows / Linux）：py -3 -m pip install "rembg[cpu]" pillow
 用法：python3 mk_matte.py <视频> <起始帧> <结束帧> <输出目录>
 产出：<输出目录>/<帧号>.webp（RGBA，人=不透明）。帧号 = 视频里的第几帧（和 Remotion 的 useCurrentFrame 对得上，前提是底片就是这条视频）。
 依赖：ffmpeg、Pillow。"""

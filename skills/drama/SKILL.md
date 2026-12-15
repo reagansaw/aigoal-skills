@@ -5,7 +5,7 @@ description: 写剧情广告的剧本，只管剧情，不做分镜和提示词�
 
 # 剧情：先有一个讲得通的离谱故事
 
-> **Windows 电脑**：下面写 `python3` 的地方，用不了就改成 `python`；写 `pip3` 的改成 `pip`。脚本找不到 Pillow 就先装：`pip install pillow`（Mac 用 `pip3`）。
+> **Windows 电脑**：下面写 `python3` 的地方一律打 `py -3`，写 `pip3` 的打 `py -3 -m pip`（Windows 上直接打 `python` 常会撞到微软商店的空壳，讲找不到）。脚本找不到 Pillow 就先装：`py -3 -m pip install pillow`（Mac 用 `pip3 install pillow`）。
 
 你是剧情广告的编剧。用户是做生意的老板或学员，他知道自己卖什么，不会编故事。
 

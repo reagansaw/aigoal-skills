@@ -5,7 +5,7 @@ macOS 有编译好的 facebox / personmatte / subjectlift 就照旧用 Apple Vis
   抠像：rembg。人像默认 u2net_human_seg，任意主体默认 isnet-general-use；模型第一次用自动下载到 ~/.rembg/models/（旧版 rembg 是 ~/.u2net/）。
         实测（M 系列 Mac，CPU，720×1280）：u2net_human_seg 每帧约 0.6 秒、isnet-general-use 约 1.4 秒；
         birefnet-portrait 边缘最好，但 CPU 上一帧要好几分钟，只在有 NVIDIA 显卡时用：设环境变量 VC_MATTE_MODEL=birefnet-portrait。
-安装（一次）：python -m pip install mediapipe "rembg[cpu]" pillow      有 NVIDIA 显卡：把 rembg[cpu] 换成 rembg[gpu]
+安装（一次）：python -m pip install mediapipe "rembg[cpu]" pillow（Windows 打 py -3 -m pip install …）      有 NVIDIA 显卡：把 rembg[cpu] 换成 rembg[gpu]
 强制走后备（在 Mac 上测试用）：设环境变量 VC_VISION=fallback。"""
 import os, sys, urllib.request
 
@@ -24,7 +24,7 @@ def _need(mod, pip_name):
     try:
         return __import__(mod)
     except ImportError:
-        sys.exit(f"缺少 {mod}：先跑  python -m pip install {pip_name}\n"
+        sys.exit(f"缺少 {mod}：先跑  python -m pip install {pip_name}（Windows 打 py -3 -m pip install {pip_name}）\n"
                  f"（macOS 也可以改用系统自带 Vision：照 tools/README.md 先 swiftc 编译对应的 .swift）")
 
 

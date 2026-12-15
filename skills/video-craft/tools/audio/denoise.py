@@ -13,7 +13,7 @@ if __name__ == "__main__": _env.use()
 def find():
     for c in (os.environ.get("DEEPFILTER"), _env.venv_exe("df", "deepFilter"), shutil.which("deepFilter")):
         if c and os.path.exists(c): return c
-    sys.exit("找不到 deepFilter。Mac 先跑 bash tools/audio/setup.sh，Windows 先跑 python tools/audio/setup_win.py df；或设环境变量 DEEPFILTER=deepFilter 的完整路径")
+    sys.exit("找不到 deepFilter。Mac 先跑 bash tools/audio/setup.sh，Windows 先跑 py -3 tools/audio/setup_win.py df；或设环境变量 DEEPFILTER=deepFilter 的完整路径")
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("src"); ap.add_argument("out"); ap.add_argument("--atten", type=float)

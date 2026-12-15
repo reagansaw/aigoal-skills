@@ -11,7 +11,7 @@
       "name": "aigoal-skills",
       "source": "./",
       "description": "AIGOAL 学员用的 skills。AI IP 剧组：制片 + 9 个 agents（编剧、选角造型、导演、灯光、摄影、配音、配乐、剪辑、后期），背后是 find-viral、guide-explainer、video-reverse、thai-ad、drama、hook、character-sheet、aigoal-studio、drama-edit；拿客人用 lead-magnet、aigoal-landing、aigoal-social、aigoal-whatsapp、read-data；ip-check 检查安装。",
-      "version": "0.12.4"
+      "version": "0.12.5"
     }
   ]
 }

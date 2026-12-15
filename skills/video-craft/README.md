@@ -15,7 +15,7 @@
 - 🧱 **起步项目** `remotion/`：可运行的 Remotion 工程（`edit.json` 驱动，`npm run check` / `npm run final`）+ `craft/` 全部组件。
 
 ## 安装（Claude Code）
-**前提：** Claude Code、Node 18+、ffmpeg、Python 3.10+。声音流水线另需 [uv](https://docs.astral.sh/uv/)，然后 `bash tools/audio/setup.sh`（Windows 改用 `python tools/audio/setup_win.py`，没有 uv 它会自己装）（装降噪 / 对齐 / 去 BGM / 转写；Windows 实测环境约 1.9GB，加模型一共约 6.2GB）。
+**前提：** Claude Code、Node 18+、ffmpeg、Python 3.10+。声音流水线另需 [uv](https://docs.astral.sh/uv/)，然后 `bash tools/audio/setup.sh`（Windows 改用 `py -3 tools/audio/setup_win.py`，没有 uv 它会自己装）（装降噪 / 对齐 / 去 BGM / 转写；Windows 实测环境约 1.9GB，加模型一共约 6.2GB）。
 ```
 /plugin marketplace add reagansaw/jingjian
 /plugin install video-craft@video-craft
@@ -30,7 +30,7 @@
 |---|---|---|
 | 版式库 / 字幕预设 / 起步项目 / `check` / `place_check` | ✔（作者验证） | 理论上能，**没试过** |
 | 声音流水线 | ✔（Apple Silicon，作者验证） | **没试过**；转写在非 Apple 芯片走 faster-whisper（未验证） |
-| 量脸 `face_track.py`、抠像 `mk_matte.py` / `mk_subject_matte.py` / 字在人后 | ✔（用系统自带 Vision） | 自动改用 MediaPipe + rembg（先 `python -m pip install mediapipe "rembg[cpu]"`；抠像较慢、边缘较粗；在 Mac 上测过后备，**没在 Windows 实机跑过**） |
+| 量脸 `face_track.py`、抠像 `mk_matte.py` / `mk_subject_matte.py` / 字在人后 | ✔（用系统自带 Vision） | 自动改用 MediaPipe + rembg（先 `py -3 -m pip install mediapipe "rembg[cpu]"`；抠像较慢、边缘较粗；在 Mac 上测过后备，**没在 Windows 实机跑过**） |
 
 ## 诚实的限制（v0.2.0）
 - **动画手感**：5 个文字动画和一批剪映文字动画是逐帧量过的；**新加的特效和 657 款字幕预设的 84 种动画，是按名字归类后用通用曲线近似的**，方向对、细节不保证和参考一致。出片前自己看一遍动态。
@@ -67,7 +67,7 @@ tools/                          脚本：音频 / 字幕 / 量脸 / 检查 / 挑
 - 🧱 **Starter project** `remotion/`: a runnable Remotion project (driven by `edit.json`, `npm run check` / `npm run final`) + all `craft/` components.
 
 ## Install (Claude Code)
-**Prerequisites:** Claude Code, Node 18+, ffmpeg, Python 3.10+. The sound pipeline also needs [uv](https://docs.astral.sh/uv/), then `bash tools/audio/setup.sh` (on Windows use `python tools/audio/setup_win.py`, which installs uv itself if missing) (denoise / alignment / BGM removal / transcription; measured on Windows: envs about 1.9 GB, about 6.2 GB with models).
+**Prerequisites:** Claude Code, Node 18+, ffmpeg, Python 3.10+. The sound pipeline also needs [uv](https://docs.astral.sh/uv/), then `bash tools/audio/setup.sh` (on Windows use `py -3 tools/audio/setup_win.py`, which installs uv itself if missing) (denoise / alignment / BGM removal / transcription; measured on Windows: envs about 1.9 GB, about 6.2 GB with models).
 ```
 /plugin marketplace add reagansaw/jingjian
 /plugin install video-craft@video-craft
@@ -82,7 +82,7 @@ Then **open a new session** and say: "Use video-craft to edit this talking-head 
 |---|---|---|
 | Layout library / caption presets / starter project / `check` / `place_check` | ✔ (verified by the author) | should work, **not tried** |
 | Sound pipeline | ✔ (Apple Silicon, verified by the author) | **not tried**; transcription falls back to faster-whisper on non-Apple chips (unverified) |
-| Face tracking `face_track.py`, matting `mk_matte.py` / `mk_subject_matte.py` / text behind person | ✔ (uses the built-in Vision framework) | falls back to MediaPipe + rembg automatically (first `python -m pip install mediapipe "rembg[cpu]"`; slower matting, rougher edges; fallback tested on a Mac, **not yet run on a real Windows machine**) |
+| Face tracking `face_track.py`, matting `mk_matte.py` / `mk_subject_matte.py` / text behind person | ✔ (uses the built-in Vision framework) | falls back to MediaPipe + rembg automatically (first `py -3 -m pip install mediapipe "rembg[cpu]"`; slower matting, rougher edges; fallback tested on a Mac, **not yet run on a real Windows machine**) |
 
 ## Honest limits (v0.2.0)
 - **Motion feel**: 5 text motions and a set of JianYing text animations were measured frame by frame; **the newly added effects and the 84 animations of the 657 caption presets are name-based approximations with generic curves** — right direction, details not guaranteed to match the reference. Watch the motion yourself before delivering.

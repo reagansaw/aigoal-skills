@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """母带：响度 −15 LUFS、真峰值 −2 dB（短视频平台常见偏好；放大声会被平台压回来，所以不要超过）。视频流直接复制，只处理声音。
-用法：python tools\\audio\\master_win.py in.mp4 out.mp4        （Windows 专用；Mac 用 master.sh，做的事一样）
+用法：py -3 tools\\audio\\master_win.py in.mp4 out.mp4        （Windows 专用；Mac 用 master.sh，做的事一样）
 """
 import os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

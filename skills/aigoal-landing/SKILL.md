@@ -5,7 +5,7 @@ description: AIGOAL 落地页做法：照 AIGOAL 的文案模板写字，用量�
 
 # AIGOAL 落地页 · Landing page skill
 
-> **Windows 电脑**：下面写 `python3` 的地方，用不了就改成 `python`；写 `pip3` 的改成 `pip`。脚本找不到 Pillow 就先装：`pip install pillow`（Mac 用 `pip3`）。
+> **Windows 电脑**：下面写 `python3` 的地方一律打 `py -3`，写 `pip3` 的打 `py -3 -m pip`（Windows 上直接打 `python` 常会撞到微软商店的空壳，讲找不到）。脚本找不到 Pillow 就先装：`py -3 -m pip install pillow`（Mac 用 `pip3 install pillow`）。
 
 一次出一组页：lead magnet 两页，webinar 三页。文案照 AIGOAL 的模板一块一块填，排版用量好的模板，只换字、图片和品牌色。
 

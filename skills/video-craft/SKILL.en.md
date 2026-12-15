@@ -26,7 +26,7 @@ The rules come from: statistics over 70 JianYing/CapCut (剪映) talking-head pr
 2. Platform: Douyin / Reels / Shorts (decides the safe zone; default is the set below).
 3. Is there a script? Yes → use it to proofread typos; no → transcribe first.
 4. Is the face very large (close-up)? Yes → shift the frame up and scale up first, see §3.2.
-5. Can matting be used? macOS uses the built-in Vision; Windows / Linux fall back to rembg (first `python -m pip install mediapipe "rembg[cpu]"`; about 0.6 s per frame for people, 1.4 s for any subject, rougher edges than on a Mac). If it can't be installed, don't pick "reporter" (记者出镜) or text behind the person.
+5. Can matting be used? macOS uses the built-in Vision; Windows / Linux fall back to rembg (first `py -3 -m pip install mediapipe "rembg[cpu]"`; about 0.6 s per frame for people, 1.4 s for any subject, rougher edges than on a Mac). If it can't be installed, don't pick "reporter" (记者出镜) or text behind the person.
 
 ## 1. Workflow (in order, don't skip)
 > Commands and measured numbers for sound, captions and tightening: `references/en/audio-pipeline.md`; every script is in `tools/audio/`. **The starter project `remotion/` is where the video gets rendered** (see §9).
@@ -37,7 +37,7 @@ The rules come from: statistics over 70 JianYing/CapCut (剪映) talking-head pr
 5. **Assign layouts / effects**: apply the rhythm rules in §4 and the selection tables in §5. **Change the picture at most every 5 seconds**; draw every "thing being talked about" (circle avatar / shrink into a phone / TV off / real screenshots), no abstract decoration.
 6. **Pin the timing**: the appearance time of each word/visual = the **start time** of that spoken word. `tighten.py` / `make_captions.py` already give real caption times; look up key words with `make_captions.py --find`.
 7. **Add sound effects**: the `Edit` `autoSfx` (on by default) pairs them per layout / preset / effect using the 34 bundled original synthesised sounds; see §6.
-8. **Render + check**: set `guides` and render stills with the **safe-zone red box** (`node scripts/stills.mjs`), inspect each by eye, then `npm run final`; then `tools/audio/master.sh` (−15 LUFS; on Windows `python tools/audio/master_win.py out.mp4 final.mp4`) + `qa.py`. See §7.
+8. **Render + check**: set `guides` and render stills with the **safe-zone red box** (`node scripts/stills.mjs`), inspect each by eye, then `npm run final`; then `tools/audio/master.sh` (−15 LUFS; on Windows `py -3 tools/audio/master_win.py out.mp4 final.mp4`) + `qa.py`. See §7.
 9. **No BGM by default, and none is bundled** (licensing). If a student wants it: `tools/mix_bgm.py` (fade in / duck on punchlines / fade out, −15 LUFS).
 
 ## 2. Hard rules (break one and you redo the work)

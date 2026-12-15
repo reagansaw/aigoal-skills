@@ -5,7 +5,7 @@ description: 把真人口播竖屏短视频剪出「网感」——用 Remotion 
 
 # video-craft：口播剪出网感
 
-> **Windows**：下面所有指令里的 `python3` 写成 `python`；`bash …` 的脚本是 Mac 的，Windows 改用 `python tools/audio/setup_win.py`（装）和 `python tools/audio/master_win.py`（母带）。Mac 照原来的做法，不用这两支。`tools/personmatte` 和 `*.swift` 是 Mac 才用的，Windows 自动走 MediaPipe + rembg（先 `python -m pip install mediapipe "rembg[cpu]"`，装法以 README 为准）。声音那几步在 Windows 10 实测跑通过（2026-12-15）；转写只用 CPU，**17 秒的片要约 10 分钟**，先跟用户讲会等多久，赶时间加 `--model small`；整套连模型约 6.2GB。画面（Remotion、抠像）那几步在 Windows 还没有人完整跑过，卡住就照实跟用户讲是哪一步。
+> **Windows**：下面所有指令里的 `python3` 写成 `py -3`（直接打 `python` 常会撞到微软商店的空壳）；`bash …` 的脚本是 Mac 的，Windows 改用 `py -3 tools/audio/setup_win.py`（装）和 `py -3 tools/audio/master_win.py`（母带）。Mac 照原来的做法，不用这两支。`tools/personmatte` 和 `*.swift` 是 Mac 才用的，Windows 自动走 MediaPipe + rembg（先 `py -3 -m pip install mediapipe "rembg[cpu]"`，装法以 README 为准）。声音那几步在 Windows 10 实测跑通过（2026-12-15）；转写只用 CPU，**17 秒的片要约 10 分钟**，先跟用户讲会等多久，赶时间加 `--model small`；整套连模型约 6.2GB。画面（Remotion、抠像）那几步在 Windows 还没有人完整跑过，卡住就照实跟用户讲是哪一步。
 
 **目标**：学生拿一条真人口播，按这份规则剪成「有节奏、有画面、字不越界」的竖屏短视频。
 规则来自：70 条剪映口播工程的统计 + 维护者的多条实战成片的踩坑。**每条规则标了来源；没验证过的写明了。**
@@ -26,7 +26,7 @@ description: 把真人口播竖屏短视频剪出「网感」——用 Remotion 
 2. 平台：抖音 / Reels / Shorts（决定安全区，默认按下面这组）。
 3. 有没有稿？有 → 用来校对错字；没有 → 先转写。
 4. 脸是不是很大（特写）？是 → 画面要先上移+放大，见 §3.2。
-5. 能不能用抠像？macOS 用系统 Vision；Windows / Linux 走 rembg（要先 `python -m pip install mediapipe "rembg[cpu]"`，抠人每帧约 0.6 秒、主体约 1.4 秒，边缘比 Mac 粗）。装不了就别选「记者出镜」和字在人后。
+5. 能不能用抠像？macOS 用系统 Vision；Windows / Linux 走 rembg（要先 `py -3 -m pip install mediapipe "rembg[cpu]"`，抠人每帧约 0.6 秒、主体约 1.4 秒，边缘比 Mac 粗）。装不了就别选「记者出镜」和字在人后。
 
 ## 1. 工作流（按顺序，别跳）
 > 声音、字幕、精剪的命令和实测数字：`references/audio-pipeline.md`；每个脚本都在 `tools/audio/`。**起步项目 `remotion/` 才是出片的地方**（见 §9）。
@@ -37,7 +37,7 @@ description: 把真人口播竖屏短视频剪出「网感」——用 Remotion 
 5. **分配版式 / 特效**：套 §4 的节奏规则和 §5 的选用表。**画面最多 5 秒就要换**；每个「讲到的东西」要画出来（圆头像 / 缩进手机 / 电视关机 / 真截图），不要抽象装饰。
 6. **钉时间**：每个字/画面的出现时间 = 他讲那个字的**开始时间**。`tighten.py` / `make_captions.py` 已经给了字幕的真实时间；重点词用 `make_captions.py --find` 查。
 7. **配音效**：`Edit` 的 `autoSfx`（默认开）按版式 / 预设 / 特效自动配，用自带的 34 个原创合成音效；详见 §6。
-8. **渲染 + 检查**：先开 `guides` 出带**安全区红框**的静帧逐款目视（`node scripts/stills.mjs`），再 `npm run final` 出片；然后 `tools/audio/master.sh`（−15 LUFS；Windows 用 `python tools/audio/master_win.py 成片.mp4 final.mp4`）+ `qa.py`。见 §7。
+8. **渲染 + 检查**：先开 `guides` 出带**安全区红框**的静帧逐款目视（`node scripts/stills.mjs`），再 `npm run final` 出片；然后 `tools/audio/master.sh`（−15 LUFS；Windows 用 `py -3 tools/audio/master_win.py 成片.mp4 final.mp4`）+ `qa.py`。见 §7。
 9. **BGM 默认不加，也不随库附带**（授权）。学生要加：`tools/mix_bgm.py`（淡入/金句压低/淡出，−15 LUFS）。
 
 ## 2. 硬规则（违反就返工）

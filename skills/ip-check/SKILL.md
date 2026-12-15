@@ -27,9 +27,9 @@ description: 安装检查：看 AI IP Skills 包有没有装好、缺什么工�
 
 | 查什么 | Mac 怎么查 | Windows 怎么查 | 没有的话，请他打 |
 |---|---|---|---|
-| Python | `python3 --version` | `python --version`（出现微软商店或没有版本号，就是没有） | Mac：`brew install python`　Windows：`winget install Python.Python.3.12` |
+| Python | `python3 --version` | `python --version`；出现微软商店或没有版本号，再试 `py -3 --version`，两个都没有版本号才算没有 | Mac：`brew install python`　Windows：`winget install Python.Python.3.12` |
 | ffmpeg | `ffmpeg -version` | 一样 | Mac：`brew install ffmpeg`　Windows：`winget install Gyan.FFmpeg` |
-| Pillow | `python3 -c "import PIL"` | `python -c "import PIL"` | Mac：`pip3 install pillow`　Windows：`pip install pillow` |
+| Pillow | `python3 -c "import PIL"` | `python -c "import PIL"`（Python 是用 `py -3` 才认到的，就打 `py -3 -c "import PIL"`） | Mac：`pip3 install pillow`　Windows：`pip install pillow`（或 `py -3 -m pip install pillow`） |
 | Git（只有 Windows 要） | 不用查 | `git --version` | `winget install Git.Git` |
 | Node.js（18 或以上） | `node --version` | 一样 | Mac：`brew install node`　Windows：`winget install OpenJS.NodeJS.LTS` |
 | 剪映（不用你装，只问一句） | 看「应用程序」里有没有剪映 | 看开始菜单里有没有剪映 | 请他到 capcut.cn 下载剪映专业版，自己装 |
@@ -48,6 +48,9 @@ description: 安装检查：看 AI IP Skills 包有没有装好、缺什么工�
 
   几样都缺的话，先一口气全部装完，再请他关掉重开一次，不要装一样关一次。
 - 他在同一个对话里又讲「好了」或又叫你检查，而你刚装过东西：不要再查，把上面那段再讲一次。
+- **Windows 的 Python 有两个叫法**：`python` 有时会先撞到微软商店的空壳，重开几次都一样。判断只看有没有印出 `Python 3.x` 这样的版本号（撞到空壳时什么版本号都不印，只有一段英文提示）。`py -3 --version` 有版本号，Python 就算 ✅，不用再叫他关掉重开；这个对话后面要用 Python 都打 `py -3`。
+- **他已经关掉重开过一次，同一样还是认不到**：不要再叫他关第二次，会绕圈。这一样写成 ⏳「上课时老师帮你弄」，其他都好就照样讲「可以上课了」。
+- 每一行只能是一个结果：✅ 就是用得到，不要写「✅ 装好了，但还没认到」这种。
 - 你自己能装的（Pillow），先问一句「我帮你装，可以吗？」，他说好就直接装。
 - Python、ffmpeg、Pillow 是搭画布、看片、剪辑才要的。只做角色卡、写剧本用不到。上课当天来不及，就讲「可以先上课，这一样下午才用到」。
 - Node.js 是 `video-craft`（口播加花字、换画面）才要的。没有的话照装，装完一样要把 Claude 整个关掉再开。

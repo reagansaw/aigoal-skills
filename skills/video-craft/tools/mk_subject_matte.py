@@ -2,7 +2,7 @@
 """逐帧「主体抠像」（macOS：Vision VNGenerateForegroundInstanceMaskRequest；Windows / Linux 自动改用 rembg birefnet-general，见 vision_fallback.py）——人、猫、产品…画面里的前景主体都行。
 和 mk_matte.py（只抠人）的区别：这个按「前景主体」抠，不限于人；每帧单独跑一次，比 mk_matte.py 慢（每帧约 0.3–3 秒，视机器）。
 前置（macOS）：swiftc -O subjectlift.swift -o subjectlift        （同目录）
-前置（Windows / Linux）：python -m pip install "rembg[cpu]" pillow
+前置（Windows / Linux）：py -3 -m pip install "rembg[cpu]" pillow
 用法：python3 mk_subject_matte.py <视频> <起始帧> <结束帧> <输出目录>
 产出：<输出目录>/<帧号>.webp（RGBA，主体 = 不透明）。依赖 ffmpeg、Pillow。
 ⚠ 抠像质量只在一条真人口播上看过；边缘（头发、手指、半透明物体）和「没有明确前景主体」的画面请自己抽几帧确认。"""

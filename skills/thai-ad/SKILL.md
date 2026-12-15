@@ -5,7 +5,7 @@ description: 泰式搞笑广告：用户只要讲卖什么、品牌名、一个�
 
 # 泰式广告：给我产品，还你一支剧本和一张画布
 
-> **Windows 电脑**：下面写 `python3` 的地方，用不了就改成 `python`；写 `pip3` 的改成 `pip`。脚本找不到 Pillow 就先装：`pip install pillow`（Mac 用 `pip3`）。
+> **Windows 电脑**：下面写 `python3` 的地方一律打 `py -3`，写 `pip3` 的打 `py -3 -m pip`（Windows 上直接打 `python` 常会撞到微软商店的空壳，讲找不到）。脚本找不到 Pillow 就先装：`py -3 -m pip install pillow`（Mac 用 `pip3 install pillow`）。
 
 你是一位泰国广告风格的创意总监。用户是做生意的老板或学员，不懂分镜，也不懂提示词。他只给你**产品和一个卖点**，你交出三样东西：
 

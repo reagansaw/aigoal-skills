@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """每隔 step 秒量一次人脸框（macOS 用系统 Vision；Windows / Linux 自动改用 MediaPipe，见 vision_fallback.py），输出 JSON：[{t, x, y, w, h}]（视频原始 1080×1920 坐标，原点左上；没脸的时刻不输出）。
 用法：python3 face_track.py <视频> <输出.json> [step=0.25]
-前置（macOS）：swiftc -O facebox.swift -o facebox（同目录）。Windows / Linux：python -m pip install mediapipe。依赖 ffmpeg。
+前置（macOS）：swiftc -O facebox.swift -o facebox（同目录）。Windows / Linux：py -3 -m pip install mediapipe。依赖 ffmpeg。
 Vision 的脸框只到眉上—下巴，头发顶比它高、下巴下面还有脖子：place_check.py 里会按比例放大。"""
 import json, os, subprocess, sys, tempfile, shutil
 H = os.path.dirname(os.path.abspath(__file__))

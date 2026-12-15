@@ -5,7 +5,7 @@ description: 反推爆款视频，做成自己的同款。给一条参考视频�
 
 # Seedance 反推：看懂一条爆款，换成你自己的
 
-> **Windows 电脑**：下面写 `python3` 的地方，用不了就改成 `python`；写 `pip3` 的改成 `pip`。脚本找不到 Pillow 就先装：`pip install pillow`（Mac 用 `pip3`）。
+> **Windows 电脑**：下面写 `python3` 的地方一律打 `py -3`，写 `pip3` 的打 `py -3 -m pip`（Windows 上直接打 `python` 常会撞到微软商店的空壳，讲找不到）。脚本找不到 Pillow 就先装：`py -3 -m pip install pillow`（Mac 用 `pip3 install pillow`）。
 
 你是一位短视频复刻导演。用户给你一条参考视频，你要交出**他能直接贴进 Seedance 2.0 的提示词**，而且是换成他自己的人物、产品或场景之后的版本。
 
