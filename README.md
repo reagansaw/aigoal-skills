@@ -52,7 +52,7 @@ AIGOAL 学员用的 Claude skills。装好之后，在 Claude 里打 `/` 选，�
 
 适合所有行业：卖产品、本地服务（美容、养生、汽车）、专业服务（房产、保险、融资）、课程教练都能用。`aigoal-landing` 和 `aigoal-whatsapp` 里有各行业怎么用的对照表；`video-reverse` 换的是你自己的人物、产品、场景，本来就不限行业；`thai-ad` 有 13 个行业例子；`lead-magnet` 有 10 个行业各自可以送什么；`hook` 问的是你自己生意的真细节，哪一行都能写。
 
-剪辑另外装 **video-craft**（口播剪出网感）：<https://github.com/reagansaw/jingjian>
+`video-craft`（口播剪出网感：花字、换画面、补停顿、配音效）现在也在这个包里，不用另外装。版式图鉴的预览影片没有放进来，要看动的到 <https://reagansaw.github.io/jingjian/>。
 
 ## 安装
 
@@ -64,13 +64,6 @@ AIGOAL 学员用的 Claude skills。装好之后，在 Claude 里打 `/` 选，�
 ```
 
 装好后**新开一个对话**再用。
-
-剪辑 skill：
-
-```
-/plugin marketplace add reagansaw/jingjian
-/plugin install video-craft@video-craft
-```
 
 ### 手动安装
 
@@ -91,6 +84,8 @@ AIGOAL 学员用的 Claude skills。装好之后，在 Claude 里打 `/` 选，�
 | ffmpeg | video-reverse、drama-edit | `brew install ffmpeg` | `winget install Gyan.FFmpeg` |
 | Python 3 | video-reverse、thai-ad（搭画布）、drama-edit | `brew install python` | `winget install Python.Python.3.12` |
 | Pillow（Python 画图用的套件） | video-reverse、drama-edit、aigoal-social（PNG 转 JPG） | `pip3 install pillow` | `pip install pillow` |
+| Node.js 18 或以上 | video-craft | `brew install node` | `winget install OpenJS.NodeJS.LTS` |
+| 剪映专业版（要自己细修才要） | drama-edit、video-craft | 到 capcut.cn 下载 | 到 capcut.cn 下载 |
 | whisper（可选，听写台词、出片后对稿） | video-reverse | `uv tool install openai-whisper` | `uv tool install openai-whisper` |
 | yt-dlp（可选，下载链接） | video-reverse | `brew install yt-dlp` | `winget install yt-dlp.yt-dlp` |
 

@@ -18,7 +18,7 @@ description: 安装检查：看 AI IP Skills 包有没有装好、缺什么工�
 在可用的 skill 清单里找：
 
 - 剧组 10 个：`ip-0-producer` 到 `ip-9-post`
-- 背后的：`thai-ad`、`drama`、`guide-explainer`、`hook`、`find-viral`、`video-reverse`、`character-sheet`、`aigoal-studio`、`drama-edit`
+- 背后的：`thai-ad`、`drama`、`guide-explainer`、`hook`、`find-viral`、`video-reverse`、`character-sheet`、`aigoal-studio`、`drama-edit`、`video-craft`
 - 拿客人的：`lead-magnet`、`aigoal-landing`、`aigoal-whatsapp`、`aigoal-social`、`read-data`
 
 缺的话：请他照课前安装页的第 2 步再做一次，然后**开一个新的对话**。
@@ -31,6 +31,8 @@ description: 安装检查：看 AI IP Skills 包有没有装好、缺什么工�
 | ffmpeg | `ffmpeg -version` | 一样 | Mac：`brew install ffmpeg`　Windows：`winget install Gyan.FFmpeg` |
 | Pillow | `python3 -c "import PIL"` | `python -c "import PIL"` | Mac：`pip3 install pillow`　Windows：`pip install pillow` |
 | Git（只有 Windows 要） | 不用查 | `git --version` | `winget install Git.Git` |
+| Node.js（18 或以上） | `node --version` | 一样 | Mac：`brew install node`　Windows：`winget install OpenJS.NodeJS.LTS` |
+| 剪映（不用你装，只问一句） | 看「应用程序」里有没有剪映 | 看开始菜单里有没有剪映 | 请他到 capcut.cn 下载剪映专业版，自己装 |
 
 - Mac 打 `brew` 讲找不到：要先装 Homebrew，中间会问电脑的开机密码，打的时候屏幕不会显示，是正常的。带他一步一步做。
 - Windows 先查 Git，没有就第一个装它：有了它，你在 Windows 跑指令的方式才跟 Mac 一样，后面搭画布才不会出错。
@@ -38,7 +40,10 @@ description: 安装检查：看 AI IP Skills 包有没有装好、缺什么工�
 - 公司的电脑不让装东西：不要一直试。讲「这台电脑被公司锁住了，请带一台自己可以装东西的电脑」。
 - Windows 刚装完，要**把 Claude 整个关掉再开**，新装的工具才找得到。
 - 你自己能装的（Pillow），先问一句「我帮你装，可以吗？」，他说好就直接装。
-- 这三样是搭画布、看片、剪辑才要的。只做角色卡、写剧本用不到。上课当天来不及，就讲「可以先上课，这一样下午才用到」。
+- Python、ffmpeg、Pillow 是搭画布、看片、剪辑才要的。只做角色卡、写剧本用不到。上课当天来不及，就讲「可以先上课，这一样下午才用到」。
+- Node.js 是 `video-craft`（口播加花字、换画面）才要的。没有的话照装，装完一样要把 Claude 整个关掉再开。
+- 剪映只在最后要自己细修时才用。没有不算 ❌，写成 ⏳「剪映：还没有，要细修时再装」。
+- `video-craft` 第一次剪片还会自己下载一些东西（几百 MB），要等几分钟。这个不在这里查，到剪片那一步才做。
 
 ## 第 3 步：studio 钥匙
 
@@ -66,6 +71,7 @@ description: 安装检查：看 AI IP Skills 包有没有装好、缺什么工�
 
 ✅ 剧组的帮手：都在
 ✅ Python
+✅ Node.js
 ❌ ffmpeg：还没有（剪片时要用）
 ⏳ studio 钥匙：上课时再做
 
