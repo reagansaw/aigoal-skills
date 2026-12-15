@@ -37,7 +37,7 @@ The rules come from: statistics over 70 JianYing/CapCut (剪映) talking-head pr
 5. **Assign layouts / effects**: apply the rhythm rules in §4 and the selection tables in §5. **Change the picture at most every 5 seconds**; draw every "thing being talked about" (circle avatar / shrink into a phone / TV off / real screenshots), no abstract decoration.
 6. **Pin the timing**: the appearance time of each word/visual = the **start time** of that spoken word. `tighten.py` / `make_captions.py` already give real caption times; look up key words with `make_captions.py --find`.
 7. **Add sound effects**: the `Edit` `autoSfx` (on by default) pairs them per layout / preset / effect using the 34 bundled original synthesised sounds; see §6.
-8. **Render + check**: set `guides` and render stills with the **safe-zone red box** (`node scripts/stills.mjs`), inspect each by eye, then `npm run final`; then `tools/audio/master.sh` (−15 LUFS) + `qa.py`. See §7.
+8. **Render + check**: set `guides` and render stills with the **safe-zone red box** (`node scripts/stills.mjs`), inspect each by eye, then `npm run final`; then `tools/audio/master.sh` (−15 LUFS; on Windows `python tools/audio/master_win.py out.mp4 final.mp4`) + `qa.py`. See §7.
 9. **No BGM by default, and none is bundled** (licensing). If a student wants it: `tools/mix_bgm.py` (fade in / duck on punchlines / fade out, −15 LUFS).
 
 ## 2. Hard rules (break one and you redo the work)
@@ -160,7 +160,7 @@ All 57 ids and their semantics: `references/en/sfx-pairing.md`.
 **A set of 34 original synthesised sound effects is bundled (`remotion/public/sfx/`, no licensing issue)**; the `Edit` `autoSfx` pairs them by "preset / layout / effect → sfx id + volume" (`craft/autosfx.ts`), placing each on the text's frame 0 (the text only becomes visible 1–3 frames later because of its entrance animation, so it sounds slightly early, never late); about 1/3 of the text blocks stay silent. **Whether the synthesised sounds sound good has to be judged by ear** — if not, edit `tools/audio/make_sfx.py` and rerun. The 57-id semantic table above is statistics from the JianYing sample; to use your own sounds name them `lg-<id>.mp3`, put them in `public/sfx/` and list them by hand in edit.json's `sfx`.
 
 ## 7. Checklist (go through it item by item before delivering)
-- [ ] **No face covered**: `place_check.py` all ✓ (macOS; without macOS, grab a frame per effect and check by eye: no text on head or face)
+- [ ] **No face covered**: `place_check.py` all ✓ (Vision on macOS; MediaPipe on Windows / Linux; only if that cannot be installed, grab a frame per effect and check by eye: no text on head or face)
 - [ ] Starter project: set `"guides": true` in edit.json and sample one frame per layout with `npx remotion still …` (only the old preview compositions were called `*-guides`). **Set it back to `false` before the final render and use `npm run final` (it runs `scripts/check-edit.mjs` first and refuses to render with the red box still on):** **all text is inside the red box** (x60–1010, y250–1250, where y>900 right edge 950)
 - [ ] Captions ≤2 lines, each line ≤12 characters
 - [ ] The hook (first 3 seconds) has a visual, not just captions

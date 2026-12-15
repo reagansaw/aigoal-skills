@@ -7,12 +7,15 @@
 找 demucs 的顺序：环境变量 DEMUCS_PY（带 demucs 的 python）→ ~/.cache/video-craft/main/bin/python → 当前 python。
 """
 import argparse, os, shutil, subprocess, sys, tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _env
+if __name__ == "__main__": _env.use()
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("src"); ap.add_argument("out")
     ap.add_argument("--from", dest="t0", type=float, default=0.0); ap.add_argument("--to", dest="t1", type=float)
     a = ap.parse_args()
-    py = os.environ.get("DEMUCS_PY") or (os.path.expanduser("~/.cache/video-craft/main/bin/python") if os.path.exists(os.path.expanduser("~/.cache/video-craft/main/bin/python")) else sys.executable)
+    py = os.environ.get("DEMUCS_PY") or (_env.venv_py("main") if os.path.exists(_env.venv_py("main")) else sys.executable)
     dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", a.src]).decode())
     t1 = a.t1 or dur; s0 = max(0.0, a.t0 - 1.0); s1 = min(dur, t1 + 1.0); T = tempfile.mkdtemp()
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", str(s0), "-to", str(s1), "-i", a.src, "-vn", "-ac", "2", "-ar", "44100", f"{T}/raw.wav"], check=True)

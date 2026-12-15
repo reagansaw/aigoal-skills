@@ -5,6 +5,8 @@ description: 把真人口播竖屏短视频剪出「网感」——用 Remotion 
 
 # video-craft：口播剪出网感
 
+> **Windows**：下面所有指令里的 `python3` 写成 `python`；`bash …` 的脚本是 Mac 的，Windows 改用 `python tools/audio/setup_win.py`（装）和 `python tools/audio/master_win.py`（母带）。Mac 照原来的做法，不用这两支。`tools/personmatte` 和 `*.swift` 是 Mac 才用的，Windows 自动走 MediaPipe + rembg（先 `python -m pip install mediapipe "rembg[cpu]"`，装法以 README 为准）。Windows 上整条流程还没有人完整跑过，卡住就照实跟用户讲是哪一步。
+
 **目标**：学生拿一条真人口播，按这份规则剪成「有节奏、有画面、字不越界」的竖屏短视频。
 规则来自：70 条剪映口播工程的统计 + 维护者的多条实战成片的踩坑。**每条规则标了来源；没验证过的写明了。**
 
@@ -35,7 +37,7 @@ description: 把真人口播竖屏短视频剪出「网感」——用 Remotion 
 5. **分配版式 / 特效**：套 §4 的节奏规则和 §5 的选用表。**画面最多 5 秒就要换**；每个「讲到的东西」要画出来（圆头像 / 缩进手机 / 电视关机 / 真截图），不要抽象装饰。
 6. **钉时间**：每个字/画面的出现时间 = 他讲那个字的**开始时间**。`tighten.py` / `make_captions.py` 已经给了字幕的真实时间；重点词用 `make_captions.py --find` 查。
 7. **配音效**：`Edit` 的 `autoSfx`（默认开）按版式 / 预设 / 特效自动配，用自带的 34 个原创合成音效；详见 §6。
-8. **渲染 + 检查**：先开 `guides` 出带**安全区红框**的静帧逐款目视（`node scripts/stills.mjs`），再 `npm run final` 出片；然后 `tools/audio/master.sh`（−15 LUFS）+ `qa.py`。见 §7。
+8. **渲染 + 检查**：先开 `guides` 出带**安全区红框**的静帧逐款目视（`node scripts/stills.mjs`），再 `npm run final` 出片；然后 `tools/audio/master.sh`（−15 LUFS；Windows 用 `python tools/audio/master_win.py 成片.mp4 final.mp4`）+ `qa.py`。见 §7。
 9. **BGM 默认不加，也不随库附带**（授权）。学生要加：`tools/mix_bgm.py`（淡入/金句压低/淡出，−15 LUFS）。
 
 ## 2. 硬规则（违反就返工）
@@ -159,7 +161,7 @@ description: 把真人口播竖屏短视频剪出「网感」——用 Remotion 
 
 ## 7. 检查清单（出片前逐条过）
 - [ ] 起步项目：edit.json 设 `"guides": true`，`npx remotion still …` 每款版式抽一帧（旧的预览合成才叫 `*-guides`）。**出片前必须改回 `false`，用 `npm run final`（先跑 `scripts/check-edit.mjs`，红框没关会拒绝出片）**：**所有字都在红框内**（x60–1010，y250–1250，y>900 右 950）
-- [ ] **不遮脸**：`place_check.py` 全 ✓（macOS；没有 macOS 就逐个特效抽一帧用眼睛看，头和脸上不能有字）
+- [ ] **不遮脸**：`place_check.py` 全 ✓（macOS 用 Vision；Windows / Linux 用 MediaPipe 量脸，装不上才逐个特效抽一帧用眼睛看，头和脸上不能有字）
 - [ ] 字幕 ≤2 行、每行 ≤12 字
 - [ ] 钩子（前 3 秒）有画面，不只有字幕
 - [ ] 每 5–10 秒有一次换场；约 1/3 时间不是正脸全屏

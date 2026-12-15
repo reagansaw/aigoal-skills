@@ -6,7 +6,8 @@
 ## 来源与可信度（先读）
 - 来自作者做的几集真实口播（Ivy 奇门「六合借力 co-broke」v4、Podcast EP1、故事片 EP1、Vanta 系列）的**实际做法**：由剪那几集的 session 写成笔记，本库只搬走**没有绑定私人素材**的部分并重写成通用版。每一项的「做过 / 没做过 / 没验证」都标了。
 - **验证过的**（在作者这台 macOS Apple Silicon 8GB 机器上，用作者自己的两条口播素材）：`align.py` + `tighten.py` 对齐精剪出片、`make_captions.py`（字幕）、`denoise.py`、`vocals.py`、`transcribe.py`、`master.sh`、`qa.py` 都跑通；34 个合成音效生成并看了频谱；`fx.tsx` 等新组件通过类型检查并渲了静帧 / 预览。
-- **没验证的**：Windows / Linux；`setup.sh` 在干净机器上的完整安装（只做了依赖解析 `--dry-run`，磁盘不够）；faster-whisper 后端；合成音效**好不好听**（作者的流程里没有耳朵，只量了时长 / 峰值 / 频谱——要人耳判断）。
+- **Windows**：指令里的 `python3` 一律写成 `python`。上面两行 `bash …` 换成 `python tools/audio/setup_win.py` 和 `python tools/audio/master_win.py 成片.mp4 final.mp4`；其它几支脚本在 Windows 会自己找对的虚拟环境、强制 UTF-8（2026-12 加的），但**还没有在 Windows 上完整跑过一条片**；转写走 faster-whisper（只用 CPU，慢，可加 `--model small`）。
+- **没验证的**：Linux；`setup.sh` 在干净机器上的完整安装（只做了依赖解析 `--dry-run`，磁盘不够）；faster-whisper 后端；合成音效**好不好听**（作者的流程里没有耳朵，只量了时长 / 峰值 / 频谱——要人耳判断）。
 
 ## 一、为什么「普通」——对照表
 | 作者多做的 | 在哪 | 本库里 |

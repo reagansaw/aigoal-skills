@@ -7,6 +7,9 @@
 音量：每个音效峰值归一到 −3 dBFS，响度之间有差别是故意的（重击比提示音大），混进片子时用 sfx-map.json 里的 volume（垫在人声下 ≈ −24 LUFS）。
 """
 import json, os, subprocess, sys, wave
+if __name__ == "__main__":
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import _env; _env.use()
 import numpy as np
 
 SR = 44100
@@ -139,21 +142,23 @@ def main():
         x = norm(fn()); write_mp3(x, f"{out}/{name}.mp3")
         rms = float(np.sqrt(np.mean(x ** 2)))
         idx[name] = dict(label=LABEL[name], dur=round(len(x) / SR, 2), peak_db=round(20 * np.log10(np.abs(x).max()), 1), rms_db=round(20 * np.log10(rms + 1e-9), 1))
-    json.dump(idx, open(f"{out}/sfx-index.json", "w"), ensure_ascii=False, indent=1)
+    json.dump(idx, open(f"{out}/sfx-index.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"{len(idx)} 个音效 → {out}/")
     if "--audition" in sys.argv:       # 试听音轨：每个音效前面用 macOS say 报一下名字
+        import shutil; SAY = shutil.which("say")      # 只有 macOS 有 say；别的电脑就不报名字，照顺序播
         parts = []
         for i, name in enumerate(SFX):
             lab = f"{out}/_lab_{i}.aiff"
-            subprocess.run(["say", "-v", "Tingting", "-o", lab, f"{i + 1}，{LABEL[name]}"], check=False)
-            parts += [lab, f"{out}/{name}.mp3"]
+            if SAY: subprocess.run(["say", "-v", "Tingting", "-o", lab, f"{i + 1}，{LABEL[name]}"], check=False)
+            parts += ([lab] if SAY and os.path.exists(lab) else []) + [f"{out}/{name}.mp3"]
         lst = os.path.join(out, "_aud.txt")
         fl = "".join(f"[{i}:a]aresample=44100,aformat=channel_layouts=mono[a{i}];" for i in range(len(parts)))
         fl += "".join(f"[a{i}]" + (f"apad=pad_dur=0.6[p{i}];" if False else "") for i in range(0))
         args = sum([["-i", p] for p in parts], [])
         chain = "".join(f"[a{i}]apad=pad_dur=0.7[p{i}];" for i in range(len(parts))) + "".join(f"[p{i}]" for i in range(len(parts))) + f"concat=n={len(parts)}:v=0:a=1[o]"
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *args, "-filter_complex", fl + chain, "-map", "[o]", "-c:a", "libmp3lame", "-q:a", "3", f"{out}/audition.mp3"], check=True)
-        for i in range(len(SFX)): os.remove(f"{out}/_lab_{i}.aiff")
+        for i in range(len(SFX)):
+            if os.path.exists(f"{out}/_lab_{i}.aiff"): os.remove(f"{out}/_lab_{i}.aiff")
         print(f"试听音轨 → {out}/audition.mp3")
 
 if __name__ == "__main__": main()

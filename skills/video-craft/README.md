@@ -15,7 +15,7 @@
 - 🧱 **起步项目** `remotion/`：可运行的 Remotion 工程（`edit.json` 驱动，`npm run check` / `npm run final`）+ `craft/` 全部组件。
 
 ## 安装（Claude Code）
-**前提：** Claude Code、Node 18+、ffmpeg、Python 3.10+。声音流水线另需 [uv](https://docs.astral.sh/uv/)，然后 `bash tools/audio/setup.sh`（装降噪 / 对齐 / 去 BGM / 转写，约 3GB）。
+**前提：** Claude Code、Node 18+、ffmpeg、Python 3.10+。声音流水线另需 [uv](https://docs.astral.sh/uv/)，然后 `bash tools/audio/setup.sh`（Windows 改用 `python tools/audio/setup_win.py`，没有 uv 它会自己装）（装降噪 / 对齐 / 去 BGM / 转写，约 3GB）。
 ```
 /plugin marketplace add reagansaw/jingjian
 /plugin install video-craft@video-craft
@@ -67,7 +67,7 @@ tools/                          脚本：音频 / 字幕 / 量脸 / 检查 / 挑
 - 🧱 **Starter project** `remotion/`: a runnable Remotion project (driven by `edit.json`, `npm run check` / `npm run final`) + all `craft/` components.
 
 ## Install (Claude Code)
-**Prerequisites:** Claude Code, Node 18+, ffmpeg, Python 3.10+. The sound pipeline also needs [uv](https://docs.astral.sh/uv/), then `bash tools/audio/setup.sh` (denoise / alignment / BGM removal / transcription, about 3 GB).
+**Prerequisites:** Claude Code, Node 18+, ffmpeg, Python 3.10+. The sound pipeline also needs [uv](https://docs.astral.sh/uv/), then `bash tools/audio/setup.sh` (on Windows use `python tools/audio/setup_win.py`, which installs uv itself if missing) (denoise / alignment / BGM removal / transcription, about 3 GB).
 ```
 /plugin marketplace add reagansaw/jingjian
 /plugin install video-craft@video-craft

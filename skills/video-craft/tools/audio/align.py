@@ -7,6 +7,10 @@
 依赖：torch、torchaudio（≥2.0）、numpy、scipy、pypinyin（setup.sh 会装）。第一次运行会下载 MMS_FA 模型（约 1.2GB，之后缓存）。
 没验证过：Windows / Linux；GPU。不熟的英文单词按字母读（ROMAN 里没有就退到字母），对齐要的是「音像」，不用精准。
 """
+import os as _os, sys as _sys
+if __name__ == "__main__":
+    _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+    import _env; _env.use("main")
 import hashlib, json, os, re
 
 # 英文词 → 大概的读音（对齐只要音像）。遇到常用词读不准，往这里加：ROMAN["send"] = "sen"
@@ -65,14 +69,14 @@ def align(wav, t0, t1, spoken, cache_dir=None):
         os.makedirs(cache_dir, exist_ok=True)
         key = hashlib.md5(f"{os.path.abspath(wav)}|{os.path.getmtime(wav)}|{t0}|{t1}|{''.join(toks)}".encode()).hexdigest()[:12]
         cache = os.path.join(cache_dir, f"align_{key}.json")
-        if os.path.exists(cache): return json.load(open(cache))
+        if os.path.exists(cache): return json.load(open(cache, encoding="utf-8"))
     M = _model(); x, sr = load_wav(wav, M["sr"])
     seg = torch.from_numpy(x[int(t0 * sr): int(t1 * sr)]).unsqueeze(0)
     with torch.inference_mode(): em, _ = M["model"](seg)
     spans = M["aligner"](em[0], M["tok"]([roman(t) for t in toks]))
     ratio = seg.size(1) / em.size(1) / sr
     res = [dict(tok=t, s=round(t0 + sp[0].start * ratio, 3), e=round(t0 + sp[-1].end * ratio, 3), score=round(float(np.mean([z.score for z in sp])), 3)) for t, sp in zip(toks, spans)]
-    if cache: json.dump(res, open(cache, "w"), ensure_ascii=False)
+    if cache: json.dump(res, open(cache, "w", encoding="utf-8"), ensure_ascii=False)
     return res
 
 if __name__ == "__main__":

@@ -6,11 +6,14 @@
 什么时候不用它：讲话下面有「音乐 / BGM」→ 用 vocals.py（Demucs）。环境杂音（咖啡厅、空调、街道、人声嘈杂）才用这个。
 """
 import argparse, os, shutil, subprocess, sys, tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _env
+if __name__ == "__main__": _env.use()
 
 def find():
-    for c in (os.environ.get("DEEPFILTER"), os.path.expanduser("~/.cache/video-craft/df/bin/deepFilter"), shutil.which("deepFilter")):
+    for c in (os.environ.get("DEEPFILTER"), _env.venv_exe("df", "deepFilter"), shutil.which("deepFilter")):
         if c and os.path.exists(c): return c
-    sys.exit("找不到 deepFilter。先跑 tools/audio/setup.sh，或 export DEEPFILTER=/路径/deepFilter")
+    sys.exit("找不到 deepFilter。Mac 先跑 bash tools/audio/setup.sh，Windows 先跑 python tools/audio/setup_win.py df；或设环境变量 DEEPFILTER=deepFilter 的完整路径")
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("src"); ap.add_argument("out"); ap.add_argument("--atten", type=float)

@@ -17,6 +17,10 @@ script.txt = 你**校对过**的、原片里真正讲出来的话（一段，标
   空隙 0.20–0.45s：只剪里面的静音，两边各留 0.05s
 依赖：torch / torchaudio / numpy / scipy / pypinyin / jieba（见 setup.sh）+ ffmpeg。没验证过：Windows / Linux。
 """
+import os as _os, sys as _sys
+if __name__ == "__main__":
+    _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+    import _env; _env.use("main")
 import argparse, json, os, re, subprocess, sys, difflib
 import numpy as np
 
@@ -160,7 +164,7 @@ def main():
     gaps = [rng[i + 1][0] - rng[i][1] for i in range(len(rng) - 1)]
     cuts = [round(m(r[0]), 3) for r, g in zip(rng[1:], gaps) if g >= 0.15]
     meta = dict(dur=round(dur, 3), speed=sp, ranges=rng, removed=[round(x, 3) for x in P["removed"]], subs=caps, cuts=cuts, syll_per_sec=round(nsyl / dur, 2))
-    json.dump(meta, open(a.meta, "w"), ensure_ascii=False, indent=1)
+    json.dump(meta, open(a.meta, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"字幕 {len(caps)} 条 · 剪点 {len(cuts)} 个 → {a.meta}")
     if a.plan: return
     fx = 0.005

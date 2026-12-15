@@ -5,6 +5,10 @@
   黑帧：单格亮度比前后都暗 >10% 列出来（Remotion 的 Sequence 帧数四舍五入会在段尾差一格 → 闪黑一格）；场景硬切会被报出，人眼看一下就知道是不是故意的。
 没做的：残留口头禅 / 重讲（要再转写一次成片，用 transcribe.py 的 disf 那遍找）。
 """
+import os as _os, sys as _sys
+if __name__ == "__main__":
+    _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+    import _env; _env.use()
 import re, subprocess, sys
 
 def main():
