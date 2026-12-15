@@ -5,7 +5,7 @@ description: 把真人口播竖屏短视频剪出「网感」——用 Remotion 
 
 # video-craft：口播剪出网感
 
-> **Windows**：下面所有指令里的 `python3` 写成 `python`；`bash …` 的脚本是 Mac 的，Windows 改用 `python tools/audio/setup_win.py`（装）和 `python tools/audio/master_win.py`（母带）。Mac 照原来的做法，不用这两支。`tools/personmatte` 和 `*.swift` 是 Mac 才用的，Windows 自动走 MediaPipe + rembg（先 `python -m pip install mediapipe "rembg[cpu]"`，装法以 README 为准）。Windows 上整条流程还没有人完整跑过，卡住就照实跟用户讲是哪一步。
+> **Windows**：下面所有指令里的 `python3` 写成 `python`；`bash …` 的脚本是 Mac 的，Windows 改用 `python tools/audio/setup_win.py`（装）和 `python tools/audio/master_win.py`（母带）。Mac 照原来的做法，不用这两支。`tools/personmatte` 和 `*.swift` 是 Mac 才用的，Windows 自动走 MediaPipe + rembg（先 `python -m pip install mediapipe "rembg[cpu]"`，装法以 README 为准）。声音那几步在 Windows 10 实测跑通过（2026-12-15）；转写只用 CPU，**17 秒的片要约 10 分钟**，先跟用户讲会等多久，赶时间加 `--model small`；整套连模型约 6.2GB。画面（Remotion、抠像）那几步在 Windows 还没有人完整跑过，卡住就照实跟用户讲是哪一步。
 
 **目标**：学生拿一条真人口播，按这份规则剪成「有节奏、有画面、字不越界」的竖屏短视频。
 规则来自：70 条剪映口播工程的统计 + 维护者的多条实战成片的踩坑。**每条规则标了来源；没验证过的写明了。**

@@ -2,10 +2,11 @@
 """Windows 专用：一键装声音流水线的依赖。Mac 用 setup.sh，不要用这支。
 两个独立的虚拟环境，装在 ~/.cache/video-craft/（Windows：C:\\Users\\你\\.cache\\video-craft\\），不动系统的 Python。
   df/    降噪：DeepFilterNet3。版本要钉死：deepfilternet 0.5.6 要 torchaudio 2.0.x，更新的会坏。Windows 实测约 935MB。
-  main/  对齐 + 去 BGM + 转写：torch / torchaudio / numpy / scipy / pypinyin / jieba / demucs（Apple 芯片：mlx-whisper；其它：faster-whisper）。约 2–3GB。
+  main/  对齐 + 去 BGM + 转写：torch / torchaudio / numpy / scipy / pypinyin / jieba / demucs（Apple 芯片：mlx-whisper；其它：faster-whisper）。Windows 实测约 915MB。
 用法：python tools\\audio\\setup_win.py [df|main|all] [--dry-run]
 没有 uv 会先用 pip 装一个（不用自己装）。要先有 ffmpeg。
-实测（2026-12-15，Windows 10）：df 环境装得上，母带、质检能跑；main 环境和降噪还在试。
+实测（2026-12-15，Windows 10，商店版 Claude）：两个环境都装得上（合计约 1.9GB，约 3–4 分钟），整条声音流水线用一条真口播跑通。
+第一次用还会另外下载模型：转写 3GB、对齐 1.2GB，全部加起来约 6.2GB。没验证：全新电脑从零一次装到好。
 """
 import os, platform, shutil, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
