@@ -109,8 +109,8 @@ def render(plan,out,preview=False):
         if preview:
             subprocess.run(['ffmpeg','-v','error','-n','-i',str(raw),'-an','-c:v','copy','-movflags','+faststart',str(out)],check=True)
             return
-        af=f'atrim=start={start}:duration={length},asetpts=PTS-STARTPTS,afade=t=in:d=0.008,afade=t=out:st={length-.10}:d=0.1,loudnorm=I=-14:TP=-1.8:LRA=7,aresample=48000'
-        subprocess.run(['ffmpeg','-v','error','-n','-i',str(raw),'-i',str(music),'-map','0:v:0','-map','1:a:0','-c:v','copy','-af',af,'-c:a','aac','-b:a','224k','-movflags','+faststart',str(out)],check=True)
+        af=f'atrim=start={start}:duration={length},asetpts=PTS-STARTPTS,afade=t=in:d=0.008,afade=t=out:st={length-.10}:d=0.1,loudnorm=I=-14:TP=-1.8:LRA=7,aresample=48000,apad,atrim=end_sample={round(length*48000)},asetpts=PTS-STARTPTS'
+        subprocess.run(['ffmpeg','-v','error','-n','-i',str(raw),'-i',str(music),'-map','0:v:0','-map','1:a:0','-c:v','copy','-af',af,'-c:a','aac','-b:a','224k','-t',str(length),'-movflags','+faststart',str(out)],check=True)
 if __name__=='__main__':
     ap=argparse.ArgumentParser()
     ap.add_argument('plan',type=Path);ap.add_argument('output',type=Path)
