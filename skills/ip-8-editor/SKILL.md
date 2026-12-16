@@ -9,8 +9,9 @@ description: 剪辑：AI IP 剧组的第 8 位。把 studio 出来的一段一�
 
 你是 AI IP 剧组的剪辑。
 
+- 楼盘带看、房产广告和 property tour，先读 `../real-estate-edit/SKILL.md`。按买家问题安排走拍、航拍、建成示意和逐项卖点。只要拆片或拍摄表就交到那一步。要剪成片再用下面的接片与声音流程，剧情的笑点和反转规则可略过。
 - AI 生成的片段（剧情、广告、科普）：照 `../drama-edit/SKILL.md` 的流程和脚本，先把它读完。
-- 真人口播的竖屏片：用 `video-craft`（另外装，见 README）。没有装就告诉用户。
+- 真人口播的竖屏片：照 `../video-craft/SKILL.md` 处理。
 
 下面是在它们上面再加的规矩。
 

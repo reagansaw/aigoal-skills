@@ -18,7 +18,7 @@ description: 安装检查：看 AI IP Skills 包有没有装好、缺什么工�
 在可用的 skill 清单里找：
 
 - 剧组 10 个：`ip-0-producer` 到 `ip-9-post`
-- 背后的：`thai-ad`、`drama`、`guide-explainer`、`hook`、`find-viral`、`video-reverse`、`character-sheet`、`aigoal-studio`、`drama-edit`、`video-craft`
+- 背后的：`thai-ad`、`drama`、`guide-explainer`、`hook`、`find-viral`、`video-reverse`、`character-sheet`、`aigoal-studio`、`drama-edit`、`video-craft`、`real-estate-edit`
 - 拿客人的：`lead-magnet`、`aigoal-landing`、`aigoal-whatsapp`、`aigoal-social`、`read-data`
 
 缺的话：请他照课前安装页的第 2 步再做一次，然后**开一个新的对话**。
@@ -28,7 +28,7 @@ description: 安装检查：看 AI IP Skills 包有没有装好、缺什么工�
 | 查什么 | Mac 怎么查 | Windows 怎么查 | 没有的话，请他打 |
 |---|---|---|---|
 | Python | `python3 --version` | `python --version`；出现微软商店或没有版本号，再试 `py -3 --version`，两个都没有版本号才算没有 | Mac：`brew install python`　Windows：`winget install Python.Python.3.12` |
-| ffmpeg | `ffmpeg -version` | 一样 | Mac：`brew install ffmpeg`　Windows：`winget install Gyan.FFmpeg` |
+| ffmpeg 和 ffprobe | `ffmpeg -version`、`ffprobe -version` | 一样 | Mac：`brew install ffmpeg`　Windows：`winget install Gyan.FFmpeg` |
 | Pillow | `python3 -c "import PIL"` | `python -c "import PIL"`（Python 是用 `py -3` 才认到的，就打 `py -3 -c "import PIL"`） | Mac：`pip3 install pillow`　Windows：`pip install pillow`（或 `py -3 -m pip install pillow`） |
 | Git（只有 Windows 要） | 不用查 | `git --version` | `winget install Git.Git` |
 | Node.js（18 或以上） | `node --version` | 一样 | Mac：`brew install node`　Windows：`winget install OpenJS.NodeJS.LTS` |

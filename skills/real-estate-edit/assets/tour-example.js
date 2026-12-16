@@ -1,0 +1,120 @@
+// Units: seconds. x,y are line anchors. size and max are fractions of the frame width.
+window.tourShots = [
+  {
+    id: "location",
+    start: 0.58,
+    end: 2.84,
+    lines: [
+      {
+        text: "CITY",
+        x: 0.5,
+        y: 0.145,
+        size: 0.086,
+        weight: 520,
+        tracking: 0.13,
+      },
+      {
+        text: "LIVING",
+        x: 0.5,
+        y: 0.219,
+        size: 0.188,
+        max: 0.79,
+        hero: true,
+        ink: "solid",
+        solid: "#101e32",
+        delay: 0.12,
+      },
+    ],
+  },
+  {
+    id: "garden",
+    start: 6.65,
+    end: 8.42,
+    lines: [
+      {
+        text: "01   /   SKY GARDEN",
+        x: 0.5,
+        y: 0.196,
+        size: 0.05,
+        weight: 750,
+        tracking: 0.055,
+      },
+    ],
+  },
+  {
+    id: "deck",
+    start: 11.73,
+    end: 13.51,
+    lines: [
+      {
+        text: "02   /   SKY DECK",
+        x: 0.5,
+        y: 0.196,
+        size: 0.05,
+        weight: 750,
+        tracking: 0.055,
+      },
+    ],
+  },
+  {
+    id: "infinity",
+    start: 14.43,
+    end: 16.41,
+    lines: [
+      {
+        text: "03   /   INFINITY POOL",
+        x: 0.5,
+        y: 0.196,
+        size: 0.05,
+        weight: 750,
+        tracking: 0.055,
+      },
+    ],
+  },
+  {
+    id: "circle",
+    start: 17.79,
+    end: 20.25,
+    lines: [
+      {
+        text: "SKY",
+        x: 0.51,
+        y: 0.2,
+        size: 0.307,
+        max: 0.74,
+        hero: true,
+        ink: "solid",
+        tracking: -0.065,
+        delay: 0.05,
+        solid: "#ffbe81",
+      },
+      {
+        text: "LOUNGE",
+        x: 0.5,
+        y: 0.301,
+        size: 0.067,
+        weight: 660,
+        tracking: 0.12,
+        delay: 0.18,
+      },
+    ],
+  },
+  {
+    id: "return",
+    start: 20.81,
+    end: 22.21,
+    lines: [
+      {
+        text: "CITY LIVING",
+        x: 0.5,
+        y: 0.164,
+        size: 0.095,
+        max: 0.78,
+        ink: "negative",
+        hero: true,
+        tracking: -0.035,
+        solid: "#fff2da",
+      },
+    ],
+  },
+];
