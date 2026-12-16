@@ -117,7 +117,7 @@ Thank you 页下一步：…（链接）
 - 档案在哪里：PDF、封面图、内容档、落地页资料。
 - 还有哪些 `【填】`、`【确认】` 没补。**没补完不要发给客人。**
 - 片里怎么叫人拿（照平台，细节在 `references/malaysia.md`）：
-  - **FB / IG / TikTok**：结尾讲「留言『关键字』，我私讯给你」。关键字用一个短词（清单、预算、GUIDE）。自动私讯用 `aigoal-social` 设，关键字要一模一样。
+  - **FB / IG / TikTok**：结尾讲「留言『关键字』，我私讯给你」。关键字用一个简单的英文字，默认 List（也可以 Guide、Tips、Price），不用中文、不放数字；规则里 List、list、LIST 都放。自动私讯用 `aigoal-social` 设，关键字要一模一样。
   - **小红书**：片里和文案都不能放 WhatsApp、链接、「私我」。改成「主页群聊里有」，资料放在群公告。
 - 接下去：领取后的 WhatsApp 跟进 → `aigoal-whatsapp`（C 那一种）；片的开头 → `hook`；排程发片和留言自动私讯 → `aigoal-social`。
 
