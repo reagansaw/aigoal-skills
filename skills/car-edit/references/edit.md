@@ -2,11 +2,21 @@
 
 ## 原创 Hype BGM
 
-用 Studio AI Music API 请求原创纯音乐。写出速度范围、一个能重复的短动机、鼓的音色、第一次落点、抽空和最后收尾。按车的气质重新写主题。例子可用于夜间性能感车片。
+用 Studio AI Music 请求原创纯音乐。直连不可用时按 [音乐画布路径](auto.md) 执行。写出速度范围、一个能重复的短动机、鼓的音色、第一次落点、抽空和最后收尾。按车的气质重新写主题。例子可用于夜间性能感车片。
 
 > Original instrumental. 128 BPM in F minor. A three-note metallic synth call immediately, then a short inhale into tight UK bass drums. Punchy clipped kick, syncopated gritty bass, short dry rim hits. One beat of silence before a clean second drop. Repeat the three-note hook and end on a hard stop with a short room tail. No vocals, producer tags, engine loops or long intro.
 
 选能在前一秒立住、主拍清晰、留得出停顿的连续片段。不要默认输出符合提示里的 BPM。自动选段和渲染用 autocut.py。单独诊断时运行 `python scripts/beats.py track.mp3 > pulse.json`。输出为候选 BPM、脉冲偏移、集中度和 [秒, 相对强度] 列表。低集中度、有半拍或倍拍歧义、段落变速时用耳朵与波形定点。副歌首拍不一定是第一处尖峰。
+
+## 定车绕拍与双向遮挡
+
+快剪起点可用 24 拍。0–3 拍右后绕至正侧，3–6 拍到右前，6–10 拍展示车型，10 拍前车头由右向左扫入，约 16 拍格栅徽标对位方向盘，20 拍前尾灯由左向右接回车尾，24 拍接回起始机位。镜面反光、轮胎接地和速度都要连续。镜头不合适时替换或删掉接点。
+
+- 过渡写在入镜的 cut。sweep_left 从右往左，描新镜主体左边。sweep_right 从左往右，描主体右边。以裁切后入镜首帧为准，沿车身自上而下记录归一化 [y,x]。补齐画面上、下方暗部。轮廓有移动时加 edge_end，按过渡结束位置再描一次。脚本在两组点间插值，需人工逐帧检查。没有干净轮廓时用普通接法。
+- 例：`{"id":"nose","src":[0.6,2.8],"beat":16,"join":"sweep_left","edge":[[0,0.35],[0.42,0.21],[0.56,0.09],[1,0.1]],"edge_end":[[0,0.32],[0.5,0.10],[1,0.06]]}`。本刀从**上一刀的结束拍**开始清晰，beat 是本刀结束拍。坐标按素材重描。两镜在落拍前约 0.29 秒内共同运动，短镜头会缩短重叠，峰值用水平模糊。反向切换只换进入边，不翻转车辆。
+- 音乐按实测节拍渐入。剪辑表顶层的 `fade_in_seconds` 可指定秒数，0 关闭。默认一拍，限制在 0.32–0.60 秒，未知速度用 128 BPM，短片最多占一半。先做响度处理再用半余弦曲线渐入。保留首拍位置，不插静音。已混好的片只改开头时，从无损混音重新封装，视频流复制，保持原增益和其余落点。
+- A 版选重低音和鼓组一开始就稳定的段落，B 版可留两三拍蓄力。音乐节点给了两版就比较实际节拍、低频进入点和可用时长，不按返回编号认定最佳。可用短促铜管、切分低音和干脆鼓组。横扫音效跟随左右方向，音效单独混，别挤掉音乐。
+- 验收时逐帧查看每个落点前约 0.35 秒、后约 0.2 秒，再看正常速度和 ¼ 倍速。分别核对第一帧露出、最快帧、恢复清晰帧和最近声音瞬态。若有一帧大跳、复制车、边缘拉丝或速度反转，先改遮罩与取段。无重复帧不能证明顺滑。
 
 ## 卡点
 
@@ -37,7 +47,7 @@ Python 3.11+、FFmpeg 与 ffprobe。Python 包为 numpy、scipy、opencv-python 
 }
 ```
 
-运行 `python scripts/edit.py edit.json final.mp4`。src 为源片秒入和秒出，结束不含；end 是成片该镜结束时间，从全片起点累计。curve 支持 sync、in、out、race，后者两端快中间慢。join 写在入镜，可选 cut、iris、match、wipe、whip、slide、roll、pillar、pull 和 orbit。可选 crop 为 [[起点中心横比,纵比,倍率],[终点中心横比,纵比,倍率]]，不得越界。标题 time 为成片起止秒，y 和 width 为画面比例，tone 选 fire、ice、sun、sea、white 或 difference。检查字形边界。脚本以 720×1280、默认 60 fps 封装，480p 素材只是放大，交付时写明实际源分辨率。输出后用 ffprobe 核对双轨和时长，复听和复看，按需调整落点重新输出新版本。
+运行 `python scripts/edit.py edit.json final.mp4`。src 为源片秒入和秒出，结束不含；end 是成片该镜结束时间，从全片起点累计。curve 支持 sync、in、out、race，后者两端快中间慢。join 写在入镜，可选 cut、sweep_left、sweep_right、iris、match、wipe、whip、slide、roll、pillar、pull 和 orbit。可选 crop 为 [[起点中心横比,纵比,倍率],[终点中心横比,纵比,倍率]]，不得越界。标题 time 为成片起止秒，y 和 width 为画面比例，tone 选 fire、ice、sun、sea、white 或 difference。检查字形边界。脚本以 720×1280、默认 60 fps 封装，480p 素材只是放大，交付时写明实际源分辨率。输出后用 ffprobe 核对双轨和时长，复听和复看，按需调整落点重新输出新版本。
 
 仅车辆静止、运动可逆且没有行人、水滴、时钟等单向线索时，可以给一刀加 `"reverse": true` 让相机按原路线退回。最多缓存 240 个源帧。它不翻转左右。
 

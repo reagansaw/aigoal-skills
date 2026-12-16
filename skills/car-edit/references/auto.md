@@ -4,8 +4,8 @@
 
 ## 1. 准备与预算
 
-- 先用 get_schema 查询 music，若未启用则保留视觉工作并说明配乐未生成。先核对车照，按 [分镜](direction.md) 和 [接线](studio.md) 编写 job/brief.json。每镜用 photo 指定相对 job 的本地原照路径，替代 source。助手填写 name、shots、title、still、motion、edit。默认选 4–6 个真实可见的角度，少图时用同一张原照做不同景别。用同一套光向和一个有几何关系的接点。
-- 执行以下命令。由助手按照车型创造曲名和 style.txt。音乐参数和时长在正式提交时保持相同。没有预算批准时，以下步骤只上传用户授权的车照、建画布和查询，不开始收费生成。
+- 先用 get_schema 查询 music，若未启用则走下方音乐画布路径。先核对车照，按 [分镜](direction.md) 和 [接线](studio.md) 编写 job/brief.json。每镜用 photo 指定相对 job 的本地原照路径，替代 source。助手填写 name、shots、title、still、motion、edit。默认选 4–6 个真实可见的角度，少图时用同一张原照做不同景别。用同一套光向和一个有几何关系的接点。
+- 执行以下命令。仅在直连音乐接口可用时执行 score.py。由助手按照车型创造曲名和 style.txt。音乐参数和时长在正式提交时保持相同。没有预算批准时，以下步骤只上传用户授权的车照、建画布和查询，不开始收费生成。
 
 ```sh
 python scripts/shoot.py job prepare
@@ -17,7 +17,7 @@ python scripts/score.py job/music "曲名" job/style.txt --duration 32
 
 ## 2. 已获授权后自动执行
 
-- 以下编号和额度仅作示意。使用本次批准的节点和单次音乐额度。在同一项目里让配乐和出图并行。音乐使用 music_quote、generate_music、music_status，不需要另开网站。请求 ID 在提交前落盘，服务器按实时报价核对。每次恢复使用原目录和同一条命令。禁止为了恢复任务换 ID 或删除提交记录。
+- 以下编号和额度仅作示意。使用本次批准的节点和单次音乐额度。在同一项目里让配乐和出图并行。接口已启用时使用 music_quote、generate_music、music_status。请求 ID 在提交前落盘，服务器按实时报价核对。每次恢复使用原目录和同一条命令。禁止为了恢复任务换 ID 或删除提交记录。
 
 ```sh
 python scripts/score.py job/music "曲名" job/style.txt --duration 32 --max-credits 本次获批音乐额度
@@ -32,6 +32,17 @@ python scripts/shoot.py job run video01 video02 video03
 ```
 
 - 超时后重新运行原命令，只查询已经登记的节点。遇到失败、结果未写回或状态不明，先核对历史，不能重复提交。音乐遇到 unknown action 先检查 get_schema 的 music 段和部署状态。不得改用其他账号、替代歌曲或借用网页凭据。音乐生成独立记录在账户历史，不会自动改动旧音乐画布。
+
+### 音乐画布后备路径
+
+只有确认直连未提交、没有在途音乐任务时才切换。优先沿用当前项目的独立音乐画布。需要新建时，用 scripts/music.py 生成规格并通过 save_workflow 保存。核实网页已登录正确账户，纯音乐开关、实际风格输入、单次价格及返回版本数均符合授权。用已登录的 Studio 页面运行该音乐节点一次。一个任务返回两版时都保留。已完成则直接取回，遇到状态不明先查原任务。无法登录或核价就暂停收费部分。
+
+```sh
+python scripts/canvas_music.py WORKFLOW_ID hype job/canvas-takes
+python scripts/autocut.py job/motion.json job/canvas-takes/tracks.json job/final.mp4 --plan-only
+```
+
+把 hype 换成实际节点 ID。取回脚本只读已完成的纯音乐节点，要求新目录，校验来源主机并生成带摘要的清单。已输出剪辑表后直接用 edit.py 渲染，勿再提交音乐。
 
 ## 3. 配乐、卡点与交付
 

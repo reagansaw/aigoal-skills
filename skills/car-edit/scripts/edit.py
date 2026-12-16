@@ -4,7 +4,7 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 from PIL import ImageFont, ImageDraw, Image
-from flow import Take,bridge
+from flow import Take,bridge,SWEEPS,contour,sweep
 from motion import ramp,transition,hero,MOVES
 
 def digest(path):
@@ -20,6 +20,20 @@ def glyph(font,text,width):
     canvas=Image.new('L',(r-x+6,b-y+6))
     ImageDraw.Draw(canvas).text((3-x,3-y),text,font=face,fill=255)
     return cv.resize(np.asarray(canvas),(width,round(width*canvas.height/canvas.width)),interpolation=cv.INTER_AREA)
+
+def audio_filter(plan,start,length):
+    # Fade only after loudness processing so the compressor cannot lift the intro.
+    bpm=float(plan.get('timing',{}).get('bpm') or 128)
+    if not math.isfinite(bpm) or bpm<=0:raise ValueError('Invalid BPM')
+    fade=float(plan.get('fade_in_seconds',min(.60,max(.32,60/bpm))))
+    if not math.isfinite(fade) or fade<0:raise ValueError('Invalid fade_in_seconds')
+    fade=min(fade,length/2)
+    intro=f'afade=t=in:d={fade:.7f}:curve=hsin,' if fade else ''
+    outro=min(.1,length/4)
+    return (f'atrim=start={start}:duration={length},asetpts=PTS-STARTPTS,'
+            'loudnorm=I=-14:TP=-1.8:LRA=7,aresample=48000,apad,'
+            f'atrim=end_sample={round(length*48000)},asetpts=PTS-STARTPTS,'
+            f'{intro}afade=t=out:st={length-outro}:d={outro}')
 
 def render(plan,out,preview=False):
     p=json.loads(plan.read_text(encoding='utf8'));root=plan.resolve().parent
@@ -40,6 +54,7 @@ def render(plan,out,preview=False):
     if not parts or start<0 or any(b-a<3 for a,b in zip(marks,marks[1:])):raise ValueError('Check cut times')
     length=marks[-1]/fps
     if not preview:
+        af=audio_filter(p,start,length)
         duration=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',str(music)]))
         if duration+.005<start+length:raise ValueError('Selected music section is too short')
     assets=p['assets']
@@ -52,7 +67,12 @@ def render(plan,out,preview=False):
         v.release()
         for row in (r for r in parts if r['id']==key):
             if not 0<=row['src'][0]<row['src'][1]<=count/f+.001:raise ValueError('Source time outside clip: '+key)
-            if row.get('join','cut') not in [*MOVES,'cut','iris','match','wipe']:raise ValueError('Unknown join')
+            if row.get('join','cut') not in [*MOVES,*SWEEPS,'cut','iris','match','wipe']:raise ValueError('Unknown join')
+    for i,c in enumerate(parts):
+        if c.get('join') in SWEEPS:
+            if not i:raise ValueError('A sweep needs a previous shot')
+            contour(c.get('edge',[]))
+            if 'edge_end' in c:contour(c['edge_end'])
     titles=[]
     for t in p.get('titles',[]):
         mask=glyph(root/t['font'],t['text'],round(w*t.get('width',.8)))
@@ -62,9 +82,12 @@ def render(plan,out,preview=False):
         raw=Path(temp)/'video.mp4'
         cmd=['ffmpeg','-v','error','-f','rawvideo','-pix_fmt','bgr24','-s',f'{w}x{h}','-r',str(fps),'-i','-','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:v','libx264','-crf','15','-preset','veryfast',str(raw)]
         proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
-        overlaps={**dict.fromkeys(MOVES,.063),'iris':.095,'match':.045,'wipe':.115}
+        overlaps={**dict.fromkeys(SWEEPS,.145),**dict.fromkeys(MOVES,.063),'iris':.095,'match':.045,'wipe':.115}
         pads=[0]+[min(round(overlaps.get(parts[i].get('join'),0)*fps),
              (marks[i]-marks[i-1])//3,(marks[i+1]-marks[i])//3) for i in range(1,len(parts))]+[0]
+        # The specified beat is the first clear frame, not the midpoint of a swipe.
+        for i,c in enumerate(parts):
+            if c.get('join') in SWEEPS:marks[i]-=pads[i]
         tail=[]
         try:
             for j,c in enumerate(parts):
@@ -87,7 +110,11 @@ def render(plan,out,preview=False):
                     if incoming in MOVES and u<.5:im=transition(im,incoming,k+before,fps,strength=.53,light=.25)
                     if outgoing in MOVES and u>=.5:im=transition(im,outgoing,n-lastout-after,fps,strength=.53,light=.25)
                     if k<before:
-                        im=bridge(old[k+before],im,incoming,(k+before+.5)/(2*before),rad)
+                        phase=(k+before+.5)/(2*before)
+                        if incoming in SWEEPS:
+                            im=sweep(old[k+before],im,c,phase)
+                        else:
+                            im=bridge(old[k+before],im,incoming,phase,rad)
                     if n>=lastout-after:
                         tail.append(im);continue
                     for title,mask in titles:
@@ -109,7 +136,6 @@ def render(plan,out,preview=False):
         if preview:
             subprocess.run(['ffmpeg','-v','error','-n','-i',str(raw),'-an','-c:v','copy','-movflags','+faststart',str(out)],check=True)
             return
-        af=f'atrim=start={start}:duration={length},asetpts=PTS-STARTPTS,afade=t=in:d=0.008,afade=t=out:st={length-.10}:d=0.1,loudnorm=I=-14:TP=-1.8:LRA=7,aresample=48000,apad,atrim=end_sample={round(length*48000)},asetpts=PTS-STARTPTS'
         subprocess.run(['ffmpeg','-v','error','-n','-i',str(raw),'-i',str(music),'-map','0:v:0','-map','1:a:0','-c:v','copy','-af',af,'-c:a','aac','-b:a','224k','-t',str(length),'-movflags','+faststart',str(out)],check=True)
 if __name__=='__main__':
     ap=argparse.ArgumentParser()

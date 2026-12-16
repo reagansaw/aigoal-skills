@@ -41,7 +41,7 @@ def run(root,brief,limit=None):
     job=root/'music-job.json'
     if not job.exists():
         if 'music' not in api('get_schema',sections=['music']):
-            raise RuntimeError('This Studio endpoint has no direct music API yet. No job was started. Keep your visual work and retry after deployment.')
+            raise RuntimeError('This Studio endpoint has no direct music API yet. No job was started. See references/auto.md for the Studio canvas fallback.')
         quote=api('music_quote',**brief)['credits']
         if not (0<quote<1e6):raise ValueError('Invalid quote')
         print('Studio AI Music quote',quote,flush=True)

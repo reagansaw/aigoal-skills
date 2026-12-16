@@ -71,3 +71,46 @@ def bridge(a,b,mode,t,rad=None):
     k=1+2*round(14*np.sin(np.pi*t)**2)
     im=cv.blur((a*(1-alpha)+b*alpha).astype(np.uint8),(k,1))
     return (im*(1-.91*np.exp(-dist**2/.032))).astype(np.uint8)
+
+SWEEPS=('sweep_left','sweep_right')
+
+def contour(points):
+    """Normalized [height, horizontal position] on the incoming, cropped frame."""
+    p=np.asarray(points,dtype=np.float32)
+    if (p.ndim!=2 or p.shape[1]!=2 or len(p)<2 or not np.isfinite(p).all()
+            or p.min()<0 or p.max()>1 or np.any(np.diff(p[:,0])<=0)):
+        raise ValueError('Use two or more [y,x] points in 0..1 with increasing y')
+    return p
+
+def sweep(a,b,cut,t):
+    """Bring the moving foreground on before the beat, then reveal its background."""
+    if t<=0:return a
+    if t>=1:return b
+    h,w=a.shape[:2]
+    left=cut['join']=='sweep_left'
+    sign=1 if left else -1
+    s=t*t*(3-2*t)
+    shift=sign*(1-s)*w
+    def move(im,dx):
+        return cv.warpAffine(im,np.float32([[1,0,dx],[0,1,0]]),(w,h),
+                             borderMode=cv.BORDER_REPLICATE)
+    # Only the newly exposed edge of the departing frame is stretched, behind the cover.
+    back=move(a,-sign*s*w*.12)
+    front=move(b,shift)
+    x=np.arange(w,dtype=np.float32)[None,:]-shift
+    y=np.linspace(0,1,h,dtype=np.float32)
+    def trace(p):
+        return np.interp(y,p[:,0],p[:,1]).astype(np.float32)[:,None]*(w-1)
+    edge=trace(contour(cut['edge']))
+    if 'edge_end' in cut:
+        edge=edge*(1-t)+trace(contour(cut['edge_end']))*t
+    # Retreat from the traced panel to the source border while the camera settles.
+    r=np.clip((t-.48)/.47,0,1)
+    edge=edge*(1-r*r*(3-2*r))+(0 if left else w-1)*r*r*(3-2*r)
+    alpha=np.clip(.5+sign*(x-edge)/max(2,.007*w),0,1)
+    alpha*=((x>=0)&(x<w))
+    width=1+2*round(.035*w*np.sin(np.pi*t)**2)
+    matte=cv.blur(alpha,(width,1))[...,None]
+    fg=cv.blur(front*alpha[...,None],(width,1))
+    bg=cv.blur(back,(1+2*(width//6),1))
+    return np.clip(fg+bg*(1-matte),0,255).astype(np.uint8)
