@@ -301,6 +301,9 @@ description: 在 studio.aigoal.ai 帮用户做 AI 广告和短视频：把想法
 | `list_templates` / `create_workflow` | 复制用户自己的旧画布 |
 | `create_upload` / `finish_upload` | 把用户给的照片、影片、声音传上去，填进画布的上传格 |
 | `run_nodes` | 替用户按图片 / 影片格子的 Run（先带 `dry_run: true` 看会送什么、哪格还不能跑） |
+| `music_quote` | 原创纯音乐免费报价。先检查 get_schema 的 music，再提交 title、style 和可选的 duration |
+| `generate_music` | 按批准的费用生成一次纯音乐。带同样的参数、持久保存的 request_id（UUID v4）和报价 expected_credits |
+| `music_status` | 用同一 request_id 查进度和成品 tracks。中断后先查原任务，不能换编号重扣 |
 | `run_status` | 看跑完没有、结果网址，跑完会自动填回画布 |
 | `get_skill` | 拿这份 skill 的最新版（更新用） |
 

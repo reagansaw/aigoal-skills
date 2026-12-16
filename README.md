@@ -46,6 +46,7 @@ AIGOAL 学员用的 Claude skills。装好之后，在 Claude 里打 `/` 选，�
 | `aigoal-social` | 排程发片：把做好的片排到 FB 专页、IG、TikTok，一次排一个礼拜；查排程、取消、看观看数；设定留言关键字自动私讯 | 「这礼拜一三五晚上 8 点发」「帮我发到 FB IG」 |
 | `aigoal-whatsapp` | WhatsApp 讯息：活动前 7 条预热、webinar 报名后提醒、lead magnet 领取后跟进，附配图 | 「写预热讯息」「写报名后提醒」 |
 | `aigoal-studio` | studio.aigoal.ai 的做法：问清楚、写提示词、搭画布、放素材、检查、交链接；你叫它跑它才跑，跑之前先讲多少点 | 「搭画布」「帮我跑这几格」 |
+| `car-edit` | 给实车照片，做新场景图、图生视频、Studio AI Music 原创配乐和卡点剪辑。马来西亚车检查右舵 | 「用这几张车照做一支 Hype Reel，配乐和剪辑一起做」 |
 | `real-estate-edit` | 房产带看。拆参考片，排主持人走拍、航拍、地块变成楼的效果、逐项卖点、V2 彩色反相大字和快速转场。有素材就能按镜头剪，没拍先给拍摄表 | 「帮我把这个楼盘排成 60 秒带看」「从走路接到航拍建楼，再带我进样板房」 |
 | `drama-edit` | 把 AI 生成的片段剪成一支：逐格找下刀的位置、检查接点、对声音、铺音乐，出成片或剪映草稿 | 「接起来看看」「粗剪」 |
 | `read-data` | 看数据：贴上你的片或广告的数字，算出哪一支有用、哪一支该停、下一支拍什么 | 「帮我看数据」「这支广告要不要停」 |
@@ -90,6 +91,8 @@ AIGOAL 学员用的 Claude skills。装好之后，在 Claude 里打 `/` 选，�
 | whisper（可选，听写台词、出片后对稿） | video-reverse | `uv tool install openai-whisper` | `uv tool install openai-whisper` |
 | yt-dlp（可选，下载链接） | video-reverse | `brew install yt-dlp` | `winget install yt-dlp.yt-dlp` |
 
+`car-edit` 需要 Studio API Key、生成点数、Python 3.11+、FFmpeg 与 ffprobe。首次由助手按[自动执行说明](skills/car-edit/references/auto.md)准备环境并确认预算。之后提供车照就可以开工。
+
 `real-estate-edit` 只排拍摄表时不用装工具。逐格看视频会用 Python、Pillow 和 FFmpeg 附带的 ffprobe。请准备自己的楼盘资料、现状画面和获准使用的效果图。
 
 要用 V2 剪法，可以说「用 real-estate-edit 做快节奏带看，彩色大字跟着背景变，脚步接航拍，户型图推入房间」。[V2 合成说明](skills/real-estate-edit/references/v2.md)里有配色和转场参数。只有使用这套 Python 合成函数时才需要 NumPy 和 OpenCV。
@@ -110,4 +113,4 @@ AIGOAL 学员用的 Claude skills。装好之后，在 Claude 里打 `/` 选，�
 
 ## 版本
 
-0.14.0 · 2026-12-16
+0.15.0 · 2026-12-16

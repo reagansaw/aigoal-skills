@@ -1,0 +1,4 @@
+interface:
+  display_name: "Car Edit"
+  short_description: "把实车照片变成统一场景的新图、动态运镜与原创配乐，再卡点剪成右舵车片"
+  default_prompt: "用 $car-edit 从我提供的实车照片制作一支马来西亚右舵竖屏汽车短片，生成全新镜头和 Studio AI Music 配乐，最后剪成 MP4。"
