@@ -12,7 +12,7 @@ description: 把真人口播竖屏短视频剪出「网感」——用 Remotion 
 
 > 先看 `references/` 里的细节；挑版式时打开 library 网页（`docs/library.html`），每款都有预览。
 > 想要**抖音精剪**那种（素材密、画面每 1.5–3 秒变一次）→ 读 `references/douyin-jingjian.md`。
-> **收尾（一镜一个大字、剪映动画曲线、剪映 lg- 音效、BGM、交片前用 ffprobe 查所有轨）** → 读 `references/jianying-finish.md`；挑 BGM、配 BGM 交给 `bgm-pick` skill。
+> **收尾（一镜一个大字、剪映动画曲线、音效（有剪映的就用，没有就用自带的）、BGM、交片前用 ffprobe 查所有轨）** → 读 `references/jianying-finish.md`；挑 BGM、配 BGM 交给 `bgm-pick` skill。
 > **抠像 · 字在人后 · 玻璃字** → `references/text-behind-glass.md`。
 > **不同行业怎么配**（4 个风格家族 + 3 个主题预设）→ `references/industry-styles.md`；**音效的精确时间 / 音量 / 动画配对表** → `references/sfx-timing.md`。
 > **字怎么搭配**（字体 / 颜色 / 大小比 / 位置、版式家族）→ `references/typography-pairing.md`；**字怎么动**（38 种入场动画、18 个预设）→ `references/motion-vocabulary.md`；**逐帧实测的动画曲线**（5 个已按实测改写并闭环验证）→ `references/motion-measured.md`。
