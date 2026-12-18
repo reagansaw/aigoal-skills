@@ -45,9 +45,16 @@ description: AIGOAL 落地页做法：照 AIGOAL 的文案模板写字，用量�
 4. **出 HTML**：复制模板到新文件夹，只改【】里的字、图片和 `:root` 最上面的品牌色。**其他 CSS 不要动**（排版数字在 `references/design.md`）。
 5. **先出手机首屏截图给用户看**（390 宽），点头才写完整页。改字也是先截图看。
 6. **自己检查**（第 4 节清单）。
-7. **放进 app.aigoal.ai**：照 `references/aigoal-import.md`。上线前用手机真的填一次表，确认资料进 CRM、Thank you 页有出来。
+7. **想再好看一点（选做）**：电脑有装 `impeccable` skill，就叫它「polish 这两页，只改排版和间距，字不要改，不要加没有的内容」。没装的，跟 AI 助手讲「帮我装 impeccable skill：github.com/pbakaus/impeccable」。改完再过一次第 4 节清单，手机 390 宽再截图看。
+8. **没有 app.aigoal.ai 的人**：不用做页面也送得到。请他用 lead-magnet 出的 `PM短版.txt` 或者 PDF 的 link，直接在 PM 里给顾客（Meta Business Suite 的 Automations 可以设留言自动 PM）。这种做法拿不到电话名单，要照实讲。
+9. **放进 app.aigoal.ai**：照 `references/aigoal-import.md`。上线前用手机真的填一次表，确认资料进 CRM、Thank you 页有出来。
 
 ## 2. 文案铁律
+
+- **先读 `references/plain.md`**：整页的字用大马口语白话，12 岁到 60 岁都看得懂。写完念一次，像不像老板在 WhatsApp 回顾客。
+- **lead magnet 页的标题，用顾客自己讲的那一句**（lead-magnet skill 的 `查资料.md` 里有）。7 个行业的示范在 `references/industries-lead-magnet.md`。
+- **成功页先给资料，再只问一题**。那一题要容易答，答了你就知道他是不是真的要。
+- **「可以再联络我」那一格不要预先帮他勾**。不勾也拿得到资料。
 
 - **首屏只放 4 样**：顶条一句戳痛 → 小标（多久 / 什么）→ 大字结果（短语，手机一行最多 6 个字）→ 一句点名「尤其是…的你」+ 一个按钮。
 - **按钮全页同一句**（例：「立即免费领取」），不要每个按钮换字。
@@ -76,6 +83,8 @@ description: AIGOAL 落地页做法：照 AIGOAL 的文案模板写字，用量�
 - [ ] 首屏 4 样 + 1 个按钮，按钮在第一屏看得到
 - [ ] 全页按钮同一句，点了都跳到表单
 - [ ] 表单 3 栏：称呼、WhatsApp 号码（必填）、Email（选填）
+- [ ] 念过一次：没有「评估、核实、获取、咨询、助您」这类字（`references/plain.md` 的换词表）
+- [ ] 成功页第一粒按钮就是打开资料；下面只问一题
 - [ ] 没有 `<script>`（平台会剥掉）；没有编出来的数字 / 见证 / 原价
 - [ ] Thank you 页：大大的「领取成功」+ 3 步下一步 + 真的链接
 - [ ] 图片都是真的、有 alt，负责人的脸没有被字盖住
@@ -90,6 +99,8 @@ aigoal-landing/
   SKILL.md                         ← 这份
   references/copy-lead-magnet.md   ← lead magnet 文案 8 块 + Thank you 页，每块怎么填 + 范例句
   references/copy-webinar.md       ← webinar 3 页每块怎么填 + 范例句
+  references/plain.md              ← 白话：换词表、三关、对照
+  references/industries-lead-magnet.md ← 7 个行业的领取页标题、按钮、成功页问哪一题
   references/design.md             ← 品牌色怎么换 + 量好的字体大小、间距
   references/aigoal-import.md      ← 放进 app.aigoal.ai 的规矩
   templates/lead-magnet/optin.html ← 空白模板（改【】就好）
