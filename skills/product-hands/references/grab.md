@@ -6,12 +6,12 @@
 
 插件只装一次。Amazon、Shopee、Lazada 都用这个插件实测存到过影片；2026-12-23 在 Mac 上用 Shopee 走完整套：自动开页、用户按存、这边自动收到。Windows 还没试。
 
-装一次：先跑 `python3 <skill>/scripts/grab_product.py --setup`，插件会放在「文件 / Documents」的 `aigoal抓产品插件`，再一步一步带他：
+装一次：先跑 `python3 <skill>/scripts/grab_product.py --setup`，插件会放在 Downloads 的 `抓产品插件`（选档案的窗口一开就在那里；装好后这个夹不要删，删了插件就没了），再一步一步带他：
 
 1. Chrome 网址栏打 `chrome://extensions`，按 Enter。
-2. 右上角「开发者模式」打开。
-3. 按「加载未打包的扩展程序」，选 `aigoal抓产品插件` 那个夹。
-4. 按右上角拼图图案，把「抓产品」钉住。
+2. 右上角「开发者模式 / Developer mode」打开。
+3. 按左上角「加载未打包的扩展程序 / Load unpacked」，点一下 `抓产品插件` 那个夹，按 Select。
+4. 右上角会自动出现「抓」的图标。没有就按拼图图案，把「抓产品」钉住。
 
 以后每次，在背景跑，最长等 9 分钟：
 
@@ -19,7 +19,7 @@
 python3 <skill>/scripts/grab_product.py "<网址>"
 ```
 
-产品页会自动在他的 Chrome 打开。跟他讲：
+产品页会自动在他的 Chrome 打开。Shopee 没登入会跳登入页，叫他先自己登入，再打开一次 link。跟他讲：
 
 > 产品页打开了。先播放产品影片，按右上角「抓产品」，再按「存下来」。
 

@@ -18,7 +18,7 @@ EXT = os.path.join(HERE, '..', 'assets', 'grab-extension')
 OUT = os.path.expanduser('~/Downloads/aigoal产品')
 PROFILE = os.path.expanduser('~/.aigoal/chrome-product')
 MALLS = {'shopee', 'lazada', 'amazon', 'tiktok', 'taobao', 'tmall'}
-MANUAL = os.path.expanduser('~/Documents/aigoal抓产品插件')
+MANUAL = os.path.expanduser('~/Downloads/抓产品插件')
 BUTTON = r'''(() => {
   if (window.top !== window || !/^http/.test(location.protocol)) return;
   const put = () => {
