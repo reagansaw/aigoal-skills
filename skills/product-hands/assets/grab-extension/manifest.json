@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "抓产品 · 好物片素材",
+  "version": "0.3.0",
+  "description": "打开产品页，按一下，把产品影片、照片和尺寸存进 Downloads/aigoal产品。只用来核对产品。",
+  "permissions": ["activeTab", "scripting", "downloads"],
+  "action": { "default_popup": "popup.html", "default_title": "抓产品" },
+  "background": { "service_worker": "bg.js" }
+}
