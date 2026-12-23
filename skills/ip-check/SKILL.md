@@ -18,7 +18,7 @@ description: 安装检查：看 AI IP Skills 包有没有装好、缺什么工�
 在可用的 skill 清单里找：
 
 - 剧组 10 个：`ip-0-producer` 到 `ip-9-post`
-- 背后的：`thai-ad`、`drama`、`guide-explainer`、`hook`、`find-viral`、`video-reverse`、`character-sheet`、`aigoal-studio`、`drama-edit`、`video-craft`、`real-estate-edit`
+- 背后的：`thai-ad`、`drama`、`guide-explainer`、`hook`、`find-viral`、`video-reverse`、`character-sheet`、`aigoal-studio`、`drama-edit`、`video-craft`、`real-estate-edit`、`product-hands`
 - 拿客人的：`lead-magnet`、`aigoal-landing`、`aigoal-whatsapp`、`aigoal-social`、`read-data`
 
 缺的话：请他照课前安装页的第 2 步再做一次，然后**开一个新的对话**。
