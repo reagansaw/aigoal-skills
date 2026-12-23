@@ -1,0 +1,38 @@
+{
+ "name": "房地产 · 一镜到底 · 【项目名】",
+ "_说明": [
+  "配 plan-example-fly.json 用：档名跟那一份的 src 一样。照片和影片的路径相对这一份。",
+  "先有每一站真的画面（agent 的照片、发展商的影片），才做 fly。fly 的 first 是上一站剪到的那一格，last 是下一站开始的那一格。",
+  "what 用英文写：经过什么、从哪里出去、从哪里进来。照你自己的画面改，画面里没有的东西不要写，写了模型就会画出来。",
+  "一段 fly / rise / push 3 点，一张图 0.13 点。点数不够，只留 飞_街到台、起_地到顶、起_顶到夜、钻进屋 四段。",
+  "没有的设施整段删掉。二手和现楼把 images 里的空地、封顶、封顶近、夜 和两段 起_ 删掉。"
+ ],
+ "building": "the tall dark glass tower in the middle",
+ "view": "aerial",
+ "images": [
+  {"id": "建好", "stage": "finish", "from": "效果图.jpg"},
+  {"id": "空地", "stage": "land", "from": "@建好"},
+  {"id": "封顶", "stage": "top", "from": "@建好"},
+  {"id": "夜", "stage": "night", "from": "@建好"},
+  {"id": "封顶近", "stage": "near", "from": "@封顶"},
+  {"id": "主人房门外", "stage": "door", "from": "主人房.jpg"}
+ ],
+ "clips": [
+  {"id": "夜景", "move": "alive", "first": "@夜", "sec": 5, "what": "the tall dark glass tower in the middle"},
+  {"id": "起_地到顶", "move": "rise", "first": "@空地", "last": "@封顶近", "what": "@up"},
+  {"id": "起_顶到夜", "move": "rise", "first": "@封顶近", "last": "@夜", "what": "@reveal"},
+  {"id": "飞_街到台", "move": "fly", "first": {"clip": "素材/城市俯冲.mp4", "at": 5.2}, "last": {"clip": "素材/开场.mp4", "at": 3.2}, "what": "from low above the busy street it pulls up and shoots straight up into the sky along the glass front of the tall tower, floor after floor of lit windows streaks past, it rises over the glass railing at the very top, tips forward and looks down onto the deck where the presenter stands."},
+  {"id": "飞_台到空地", "move": "fly", "first": {"clip": "素材/开场.mp4", "at": 5.3}, "last": "@空地", "what": "the camera is pulled backwards and up, away from the presenter on the deck, the deck shrinks quickly into the distance and disappears in a rush of white cloud, the camera bursts out of the cloud high above the city in daylight and looks at the empty plot of land."},
+  {"id": "飞_夜到大堂", "move": "fly", "first": {"clip": "素材/夜景.mp4", "at": 3.0}, "last": {"clip": "素材/大堂.mp4", "at": 0}, "what": "from high in the evening air it dives down along the tower towards the bright entrance at its foot, skims over the driveway, slips through the open tall glass doors and glides into the lobby."},
+  {"id": "飞_大堂到花园", "move": "fly", "first": {"clip": "素材/大堂.mp4", "at": 1.2}, "last": {"clip": "素材/花园.mp4", "at": 0}, "what": "it skims low over the armchairs towards the tall window, flies out through the open window into the evening air, brushes past green leaves close to the lens and comes in low over the wooden deck of the garden."},
+  {"id": "飞_花园到泳池", "move": "fly", "first": {"clip": "素材/花园.mp4", "at": 1.12}, "last": {"clip": "素材/泳池.mp4", "at": 0}, "what": "it rushes over the low table, tilts up, climbs fast along the outside of the tower with windows streaking past, comes over the top edge and drops down in front of the pool."},
+  {"id": "飞_泳池到会所", "move": "fly", "first": {"clip": "素材/泳池.mp4", "at": 1.12}, "last": {"clip": "素材/会所.mp4", "at": 0}, "what": "it dives low over the water, brushes past the green plants at the edge of the pool, turns to the side under the ceiling and glides over the floor towards the bar."},
+  {"id": "飞_会所到城市", "move": "fly", "first": {"clip": "素材/会所.mp4", "at": 1.12}, "last": {"clip": "素材/城市俯冲.mp4", "at": 0.08}, "what": "it rushes past the bar, shoots out over the open edge of the building into the evening sky and flies forward high above the roofs of the city."},
+  {"id": "钻进屋", "move": "dive", "first": {"photo": "效果图.jpg", "box": [0.5, 0.42, 3.0]}, "last": "客厅.jpg", "what": "the living and dining room"},
+  {"id": "飞_屋到模型", "move": "fly", "first": {"clip": "素材/钻进屋.mp4", "at": 4.6}, "last": {"clip": "素材/户型模型.mp4", "at": 0}, "what": "the camera shoots straight up from the floor of the room, the ceiling lifts off and slides away like the lid of a box, the camera keeps rising and tilts down until it looks straight down on the whole furnished unit, standing like a cut-open architectural model on a dark table."},
+  {"id": "飞_模型到房间", "move": "fly", "first": {"clip": "素材/户型模型.mp4", "at": 2.6}, "last": {"clip": "素材/房间.mp4", "at": 0}, "what": "the camera dives straight down into the bedroom of the open model, the room grows to real size around the camera, it levels out low over the floor and glides past the end of the bed towards the big window."},
+  {"id": "飞_再上一层", "move": "fly", "first": {"clip": "素材/观景台.mp4", "at": 3.6}, "last": {"clip": "素材/无边泳池.mp4", "at": 0}, "what": "from right above the deck it dips towards the steps, sweeps up over the steps and the railing, tilts up to the horizon and glides out low over the still water of the pool towards the skyline."},
+  {"id": "走进主人房", "move": "push", "first": "@主人房门外", "last": {"photo": "主人房.jpg", "box": [0.5, 0.5, 1.0]}, "what": "the bed and its pillows, passing between the two sides of the open doorway"}
+ ],
+ "music": {"title": "Property reel beat", "style": "instrumental, 120 BPM exactly, starts immediately with the beat, deep sub bass, tight punchy kick and clap, short risers into drops, one quiet break in the middle, four single hits at the end, no vocals", "duration": 60}
+}

@@ -39,6 +39,11 @@ STAGE = {
     "top": SAME + "{Building} has reached its full final height and is topped out, on exactly the same footprint and with exactly the same silhouette as the finished building, but the skin is not finished: raw grey concrete frame, open window holes, green safety netting on the upper third, two tower cranes on the roof, hoists on the sides. The lower third already has the panels and windows. Realistic aerial construction photo.",
     "similar": "Picture 1 is a real photograph of the place. Picture 2 shows a building design. In picture 1, replace only {building} with the building design of picture 2: the same outline, the same materials, the same light lines. It stands on exactly the same footprint and has the same total height, and it is seen from the camera position of picture 1, with the same perspective and the same light. "
                "Everything else in picture 1 stays exactly as it is: the sky, the roads, the light trails, every neighbouring building. The new building carries no logo, no letters and no sign. One single photograph, sharp, natural colour, no text overlay.",
+    "near": "Make a new photograph of the same place at the same moment in the same light, taken by a drone that has flown much closer to {building}. The camera now hovers a little above its roof, close to its front corner, with an ultra-wide lens, looking slightly down. "
+            "The roof and the upper floors are large and sharp and fill the middle of the picture; the tower falls away below in steep perspective down to its foot. Far below and behind it lies the same city with the same neighbouring buildings, up to the same horizon, under the same sky. "
+            "{Building} keeps exactly the same shape, the same materials and the same stage of construction as in the picture. Realistic drone photo, no text, no logo, no people close to the camera.",
+    "door": "Make a new photograph of the same room at the same moment, taken from further back with an ultra-wide lens. The camera now stands low, just outside the room, right behind an open doorway: the dark door frame is very close to the lens and fills the left and the right edge of the picture, out of focus. "
+            "Through the doorway you see exactly the same room: the same furniture in the same places, the same materials, the same window and view, the same light. Nothing is added to the room and nothing is taken away. Realistic interior photo, natural colour, no text, no people.",
     "day": SAME.replace("same light. Only the building plot changes. ", "") + "Every building stays finished and identical. Only the time of day changes to a clear late afternoon: soft blue sky with light clouds, warm low sun from one side, long shadows, no lamps, no light trails, normal traffic on the roads. Realistic aerial photo.",
     "night": SAME.replace("same light. Only the building plot changes. ", "") + "The building stays finished and identical. Only the time of day changes to blue hour just after sunset: deep blue sky, warm lights in many windows, pool and landscape lights on, soft car light trails on the road. Realistic aerial photo.",
 }
@@ -61,10 +66,17 @@ MOVE = {     # 抖音那八招里看得到的七招，加「起楼」「钻进�
     "orbit": dict(zh="环绕", a=[.5, .5, 1.], b=[.5, .5, 1.], t="The camera walks a slow quarter circle around {what}, always looking at it, and arrives at the last frame. Smooth steady speed, true parallax between the near and far objects." + STILL),
     "dive": dict(zh="钻进屋里", a=[.5, .5, 1.], b=[.5, .5, 1.], sec=5, t="One continuous FPV drone shot, no cuts, no dissolve. It starts exactly on the first frame, high in the air beside the building. {through}, and flies into {what}, slowing down smoothly until it settles exactly on the last frame. "
                  "The room and everything in it keep the same shape, colour and position as in the last frame. Straight building lines stay straight. Natural daylight outside, warm light inside. No people, no text, no logos added."),
+    "fly": dict(zh="飞过去", a=[.5, .5, 1.], b=[.5, .5, 1.], sec=5, t="One continuous FPV drone shot, no cuts, no dissolve, no morphing. It starts exactly on the first frame and accelerates at once: {what} "
+                "The drone is fastest in the middle of the shot, with natural motion blur and near things rushing past the edges of the picture, then it slows down smoothly and settles exactly on the last frame. "
+                "Real camera movement with true parallax: the camera really travels a long way through space. Both places keep exactly the shape, furniture, materials and light of the first and the last frame. Straight building lines stay straight. No people, no text, no logos, no new objects."),
+    "rise": dict(zh="楼长、镜头跟着升", a=[.5, .5, 1.], b=[.5, .5, 1.], sec=5, t="One continuous FPV drone shot together with a very fast construction time-lapse, no cuts, no dissolve. It starts exactly on the first frame. {what} It slows down smoothly and settles exactly on the last frame. "
+                 "Real camera movement with true parallax: the camera really travels a long way through space, clouds race across the sky, light and shadows sweep. The neighbouring buildings, the roads and the horizon stay real and stay in their place. Straight building lines stay straight. No text, no logos, no people close to the camera."),
     "alive": dict(zh="一张图活起来", one=True, a=[.5, .5, 1.], b=None, t="One continuous slow drone shot that starts exactly on the first frame. The camera glides forward very slowly and steadily towards {what}. Car lights stream along the roads, clouds drift, water ripples gently, a few windows switch on. Every building keeps its shape and its place, straight lines stay straight. No new objects, no people close to the camera, no text, no logos, no cut, no fade. Real footage, true-to-life colour, sharp detail."),
     "talk": dict(zh="主持人讲话", one=True, a=None, b=None, sec=8, t=""),
     "build": dict(zh="起楼", t="Fast construction time-lapse from the first frame to the last frame. {what}" + LOCK),
 }
+RISE = {"up": "The drone races forward and down towards the empty plot while piles, columns and the podium appear, then the tower shoots up out of the ground floor by floor and the drone climbs side by side with its growing top floor, until it hovers beside the topped-out roof.",
+        "reveal": "The drone pulls back fast and swings around the tower while the green netting and the cranes disappear, glass and panels cover the tower from the bottom to the top, the sky turns from afternoon to deep blue and the lights come on window by window."}      # 素材单写 "what": "@up" 或 "@reveal"
 THROUGH = {"balcony": "The drone accelerates fast toward one balcony, the facade rushes closer and fills the picture, it skims over the balcony railing, slips through the open sliding glass door past a pale curtain",
            "window": "The drone accelerates fast toward one tall lit window, the facade rushes closer and fills the picture, the big glass panel is already slid open, it slips through the opening past the edge of a pale curtain"}      # 素材单写 "through": "window"：单位没有阳台
 GROW = {("land", "found"): "Excavators dig, trucks come and go, rows of piles and pile caps appear, the first concrete floor is cast.",
@@ -133,7 +145,8 @@ def api(action, **kw):
 def upload(path, book):
     m = hashlib.md5(path.read_bytes()).hexdigest()
     if m not in book:
-        name = m[:12] + path.suffix.lower()                                 # 用英文档名传，中文档名有些地方会乱
+        top = path.read_bytes()[:12]                                        # 用英文档名传，中文档名有些地方会乱；副档名照里面真正的格式（下载回来的 .png 常常其实是 JPG）
+        name = m[:12] + (".jpg" if top[:3] == b"\xff\xd8\xff" else ".png" if top[:4] == b"\x89PNG" else path.suffix.lower())
         a = api("create_upload", filename=name, size_bytes=path.stat().st_size)
         subprocess.run(["curl", "-sS", "--fail", "--retry", "4", "--retry-all-errors", "-o", os.devnull, "-X", "PUT", a["upload_url"], "-H", "Content-Type: " + a.get("headers", {}).get("Content-Type", "image/jpeg"), "--data-binary", f"@{path}"], check=True)
         book[m] = {k: v for k, v in api("finish_upload", path=a["path"], file_name=name)["node_config"].items() if k != "label"}
@@ -146,6 +159,15 @@ def imread(p):
     if im is None:
         sys.exit(f"打不开这张图：{p}（HEIC 先转成 JPG）")
     return im
+
+
+def frame_of(f, at):
+    """影片第 at 秒那一格。at = "end" 就是最后一格。"""
+    with tempfile.TemporaryDirectory() as t:
+        q = pathlib.Path(t) / "f.png"
+        cut = ["-sseof", "-0.4", "-i", str(f), "-update", "1"] if at == "end" else ["-ss", f"{float(at):.4f}", "-i", str(f), "-frames:v", "1"]
+        subprocess.run(["ffmpeg", "-v", "error", "-y", *cut, str(q)], check=True)
+        return imread(q)
 
 
 def crop(im, cx=.5, cy=.5, z=1.):
@@ -196,6 +218,9 @@ class Job:
             if isinstance(v, str) and v.startswith("@"):
                 yield side, v[1:], None
                 continue
+            if isinstance(v, dict) and v.get("clip"):                       # 从另一支影片拿一格：前后两支才接得看不见
+                yield side, {"clip": v["clip"], "at": v.get("at", 0)}, v.get("box") or [.5, .5, 1.]
+                continue
             photo = (v if isinstance(v, str) else (v or {}).get("photo")) or c.get("photo2" if side == "b" and "photo2" in c else "photo")
             if not photo:
                 sys.exit(f"{c['id']}：没写{'头一格' if side == 'a' else '最后一格'}用哪张照片")
@@ -213,7 +238,7 @@ def do_crop(J):
                 got.append(np.full((400, 225, 3), 60, np.uint8))
                 cv.putText(got[-1], "@" + str(src.encode("ascii", "replace").decode()), (8, 200), 0, .6, (255, 255, 255), 1, cv.LINE_AA)
                 continue
-            im, cw = crop(imread(J.base / src), *box)
+            im, cw = crop(frame_of(J.base / src["clip"], src["at"]) if isinstance(src, dict) else imread(J.base / src), *box)
             if cw < 620:
                 warn.append(f"{c['id']} {'头一格' if side == 'a' else '最后一格'}只剩 {cw:.0f} 像素宽，会糊：放大少一点，或跟 agent 拿原图")
             cv.imencode(".jpg", im, [1, 94])[1].tofile(str(J.work / "裁图" / f"{c['id']}_{side}.jpg"))
@@ -284,7 +309,7 @@ def do_build(J):
             refs.append(r[1:] if r.startswith("@") else up(f"up_{c['id']}_w{n}", J.base / r, 1500, y + n * 200, f"{c['id']} · 主持人 {n + 1}"))
         for side, s, box in J.ends(c):
             src[side] = s if box is None else up(f"up_{c['id']}_{side}", J.work / "裁图" / f"{c['id']}_{side}.jpg", 1500, y + (0 if side == "a" else 300), f"{c['id']} · {'头一格' if side == 'a' else '最后一格'}")
-        what = c.get("what") or (GROW.get((kinds.get(src["a"]), str(kinds.get(src["b"])) + "@low" * bool(J.d.get("low_rise")))) or GROW.get((kinds.get(src["a"]), kinds.get(src["b"])), "The building climbs steadily, one floor after another.") if c["move"] == "build" else "the middle of the room")
+        what = RISE.get(str(c.get("what")).lstrip("@")) or c.get("what") or (GROW.get((kinds.get(src["a"]), str(kinds.get(src["b"])) + "@low" * bool(J.d.get("low_rise")))) or GROW.get((kinds.get(src["a"]), kinds.get(src["b"])), "The building climbs steadily, one floor after another.") if c["move"] == "build" else "the middle of the room")
         sec, talk = c.get("sec", m.get("sec", 4)), c["move"] == "talk"
         add("t_" + c["id"], "textInput", 1900, y, f"{c['id']} · 提示词", "改字就改这里", text=c.get("prompt") or (talk_prompt({**c, "sec": sec}) if talk else fill(seen_from(m["t"].replace("{through}", THROUGH[c.get("through", "balcony")]), J.street), what)))
         add(c["id"], "aiVideo", 2280, y, f"{m['zh']} · {c['id']}", "第 1 张图一定要是讲话那个人" if talk else "只有头一格" if m.get("one") else "头尾两格都是定好的图", model="magi-2", generationType="reference-to-video" if talk else "image-to-video", resolution="1080p", aspectRatio="9:16", duration=str(sec),
@@ -303,7 +328,7 @@ def do_build(J):
     J.keep()
     err = (r.get("validation") or {}).get("errors") if isinstance(r.get("validation"), dict) else None
     print(f"\n画布：https://studio.aigoal.ai/workflow?id={J.book['id']}")
-    if any(c["move"] in ("build", "dive") for c in J.clips) or J.images:
+    if any(c["move"] in ("build", "dive", "fly", "rise") for c in J.clips) or J.images:
         print("楼的图是" + ("站在路边看的" if J.street else "从高处看的") + "（不对的话在素材单写 \"view\": \"" + ("aerial" if J.street else "street") + "\"，不然模型会换掉角度）")
     print("画布检查：" + (f"有 {len(err)} 个问题：{json.dumps(err, ensure_ascii=False)[:400]}" if err else "没有问题"))
     done = [i for i in cost if i in J.book.get("got", {})]
@@ -440,6 +465,8 @@ def main():
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--go", action="store_true", help="真的跑，会扣点")
     a = ap.parse_args()
+    if not pathlib.Path(a.job).exists():
+        ap.error(f"找不到这份素材单：{a.job}")
     J = Job(a.job)
     if a.do == "run":
         do_run(J, a.ids or sys.exit("要写跑哪几格"), a.go)

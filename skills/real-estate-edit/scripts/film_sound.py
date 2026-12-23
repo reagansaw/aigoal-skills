@@ -1,5 +1,5 @@
 """整支片的声音：人声 + 音乐 + 音效，混成一条 wav。给 film.py 用。
-规矩：转场的声音最响那一刻对准切点；字一出现同一格就响；讲话的段落音乐退下去、拿掉低音，写了 hype 的镜头在没人讲话的时候鼓全开，一开口就自动退。
+规矩：转场的声音最响那一刻对准切点；字一出现同一格就响；讲话的段落音乐退下去、拿掉低音。写了 hype 的镜头鼓全开，有人讲话只退 7 分贝、低音鼓留着，观众才感觉得到卡点。
 音效先用你给的 sfx_dir（例如剪映的 lg-*.mp3），没写就用 video-craft 自带的，都没有才用这里合成的。"""
 import pathlib
 import subprocess
@@ -13,10 +13,10 @@ ROLES = {
     "spin": ["lg-whoosh.", "lg-hu2.", "whoosh_long."], "zoom": ["lg-zoom.", "lg-hu2.", "whoosh_up."], "boom": ["lg-openboom.", "boom.", "lg-filmdong."], "flash": ["lg-flash.", "camera.", "flash."],
     "hit": ["lg-dong2.", "lg-peng.", "hit.", "thud."], "slide": ["lg-sou2.", "lg-hu.", "swish."], "type": ["lg-dazi.", "lg-type.", "tap."], "pop": ["lg-pop.", "lg-bubble.", "lg-click.", "pop."],
     "tick": ["lg-tick.", "lg-gameclick.", "tick."], "ding": ["lg-ding3.", "lg-ding.", "lg-dingding.", "ding."], "scan": ["lg-scan.", "lg-techshow.", "sweep_light."], "shine": ["lg-magic.", "lg-fairy.", "lg-chime.", "shimmer."],
-    "build": ["lg-heavy.", "lg-clang.", "stamp."],
+    "build": ["lg-heavy.", "lg-clang.", "stamp."], "glitch": ["lg-glitch.", "glitch."], "rise": ["riser.", "whoosh_up."], "fly": ["lg-hu2.", "whoosh_long.", "lg-whoosh."],
 }
-ONSET = {"boom", "hit", "type", "pop", "tick", "ding", "flash", "build", "scan", "shine"}      # 一开始就响的；其他的是「呼」一声，对准最响那一刻
-LEVEL = {"whoosh": -15, "whoosh2": -15, "swipe": -17, "spin": -14, "zoom": -15, "boom": -10, "flash": -17, "hit": -14, "slide": -17, "type": -22, "pop": -19, "tick": -25, "ding": -17, "scan": -21, "shine": -20, "build": -17}
+ONSET = {"boom", "hit", "type", "pop", "tick", "ding", "flash", "build", "scan", "shine", "glitch"}      # 一开始就响的；其他的是「呼」一声，对准最响那一刻
+LEVEL = {"whoosh": -15, "whoosh2": -15, "swipe": -17, "spin": -14, "zoom": -15, "boom": -10, "flash": -17, "hit": -14, "slide": -17, "type": -22, "pop": -19, "tick": -25, "ding": -17, "scan": -21, "shine": -20, "build": -17, "glitch": -17, "rise": -19, "fly": -13}
 
 
 def read(path, a=0., d=None, rate=R, af=None):
@@ -29,18 +29,18 @@ def synth(role):
     g = np.random.default_rng(len(role))
     if role in ONSET:
         d, f0, f1, k, nz = {"boom": (.9, 95, 38, 5, .25), "hit": (.35, 150, 55, 11, .3), "build": (.3, 210, 90, 12, .5), "type": (.05, 2400, 1500, 70, .6), "tick": (.03, 3000, 2600, 110, .3), "pop": (.09, 520, 980, 34, .05),
-                            "ding": (.7, 1760, 1760, 7, 0), "flash": (.12, 1800, 700, 30, .8), "scan": (.35, 700, 2100, 6, .05), "shine": (.8, 2093, 2637, 5, .02)}[role]
+                            "ding": (.7, 1760, 1760, 7, 0), "flash": (.12, 1800, 700, 30, .8), "glitch": (.16, 900, 3400, 16, 1.4), "scan": (.35, 700, 2100, 6, .05), "shine": (.8, 2093, 2637, 5, .02)}[role]
         t = np.arange(int(d * R)) / R
         x = np.sin(2 * np.pi * np.cumsum(np.linspace(f0, f1, len(t))) / R) + nz * g.normal(0, .6, len(t))
         x *= np.exp(-k * t) * np.minimum(1, t / .002)
     else:
-        d = .42
+        d = {"rise": 1.1, "fly": .7}.get(role, .42)
         t = np.arange(int(d * R)) / R
         X = np.fft.rfft(g.normal(0, 1, len(t)))
         f = np.fft.rfftfreq(len(t), 1 / R)
         a, b = (np.fft.irfft(X * np.exp(-.5 * (np.log(np.maximum(f, 1) / c) / .45) ** 2), len(t)) for c in (600, 2600))
         p = t / d
-        x = (a * (1 - p) + b * p) * np.sin(np.pi * p) ** 2.4
+        x = (a * (1 - p) + b * p) * (p ** 2.2 * np.minimum(1, (1 - p) / .03) if role == "rise" else np.sin(np.pi * p) ** 2.4)
     x = x / np.abs(x).max()
     return np.stack([x, x], 1).astype(np.float32)
 
@@ -84,6 +84,7 @@ class Bank:
 
 def events(p):
     """从镜头和字自动列出该响的地方：(秒, 用途, 额外分贝)。"""
+    from effects import name_of
     from film import SOUND_OF
     ev = []
     def tick(a, q):
@@ -91,10 +92,13 @@ def events(p):
         return [(a + q.get("sec", 1.) * (.12 + .76 * k / n), "tick", -3) for k in range(n)] + [(a + q.get("sec", 1.) * .9, "ding", 0)]
     for i, s in enumerate(p["shots"]):
         t = s["_t"]
-        if i and s.get("cut", "cut") in SOUND_OF and not s.get("mute"):
-            ev.append((t, SOUND_OF[s["cut"]], 0))
+        kind = name_of(s.get("cut", "cut"))
+        if i and kind in SOUND_OF and not s.get("mute"):
+            ev += [(t, "rise", 0)] if kind == "slam" else [(t, SOUND_OF[kind], 0)]
+        if s.get("ramp") == "fly" and not s.get("mute"):
+            ev.append((t + s.get("peak", .46) * s["_n"] / p["fps"], "fly", 0))
         for q in s.get("text", []):
-            if q.get("mute"):
+            if q.get("mute") or "_off" in q:                      # 从前一个镜头带过来的字，已经响过了
                 continue
             a, ty = t + q.get("at", 0), q.get("type")
             if "count" in q:
@@ -118,10 +122,17 @@ def events(p):
         for w in o.get("words", [o]):
             if "count" in w:
                 ev += tick(p["_ids"][o["from"]]["_t"] + o.get("at", 0) + (w.get("at", 0) if w is not o else 0), w)
+    late = p.get("sound", {}).get("lag", .03)                    # 画面比拍子早一格到，重击的声音要跟鼓同一刻
+    for h in p["_hits"]:
+        pw = h.get("power", 1.)
+        ev += [(h["t"] + late, "boom" if pw >= .7 else "hit", round(20 * np.log10(max(.35, min(1, pw))), 1))] + ([(h["t"] + .03, "glitch", 0)] if h.get("glitch", 1.) and pw >= .7 else [])
     ev.sort(key=lambda e: (e[0], LEVEL[e[1]] * -1))
     out = []
     for e in ev:                                                # 太挤的拿掉，留呼吸
-        if out and e[1] != "tick" and out[-1][1] != "tick" and e[0] - out[-1][0] < .16:
+        near = [o for o in out[-4:] if o[1] not in ("tick", "glitch", "rise")]
+        if near and e[1] not in ("tick", "glitch", "rise") and e[0] - near[-1][0] < .16:
+            if LEVEL[e[1]] > LEVEL[near[-1][1]] + 1:              # 同一刻两个声音：留重的那个
+                out[out.index(near[-1])] = e
             continue
         out.append(e)
     return out
@@ -133,8 +144,47 @@ def loud(x):
     return float(v[-1].split()[1]) if v else -70.
 
 
-def mix(p, out, music=True):
+def hear(x):
+    """每 10 毫秒多响（分贝），比这一句平常讲话的响度大多少。"""
+    k = R // 100
+    y = np.pad((x ** 2).mean(1), (0, -len(x) % k)).reshape(-1, k).mean(1)
+    d = 10 * np.log10(y + 1e-10)
+    return d - np.percentile(d, 90) if len(d) else np.zeros(1)
+
+
+def opens(x):
+    """真正开口是第几秒（前面那一点静的不算）。"""
+    on = np.flatnonzero(hear(x) > -18)
+    return on[0] / 100 if len(on) else 0.
+
+
+def placed(p, v, x):
+    """这一句放在片子第几秒。写 on = [镜头, 第几拍] 的话，开口那一刻刚好踩在拍子上。"""
     from film import when
+    if "on" in v:
+        return when(p, [v["on"][0], v["on"][1] * 60 / p.get("bpm", 120)]) - opens(x)
+    return when(p, v["at"])
+
+
+def listen(p, said):
+    """耳朵听不到的人也查得出来：有没有一句切在声音中间、两句有没有叠在一起。"""
+    say, last = lambda v: v.get("say", v["src"])[:28], None
+    for v, x in said:
+        d, name = hear(x), say(v)
+        for side, z, at in (("开头", d[:1], v.get("in", 0)), ("结尾", d[-2:], v.get("to"))):
+            if at is None or side == "开头" and at < .05 or z.max() < -14:
+                continue
+            a = max(0, at - .10)
+            w = hear(read(p["_base"] / v["src"], a, .30))
+            if w.min() > d[len(d) // 2] - 60 and len(w) > 5:
+                print(f"△ 旁白「{name}」{side}切在声音中间：{at:.2f} 改成 {a + int(np.argmin(w)) / 100:.2f}")
+    row = sorted((placed(p, v, x) + opens(x), placed(p, v, x) + (np.flatnonzero(hear(x) > -18)[-1] + 1) / 100 if (hear(x) > -18).any() else 0, say(v)) for v, x in said)
+    for a, b in zip(row, row[1:]):
+        if b[0] < a[1] - .03:
+            print(f"△ 两句叠在一起 {a[1] - b[0]:.2f} 秒：「{a[2]}」还没讲完，「{b[2]}」就开始了（{b[0]:.2f} 秒）")
+
+
+def mix(p, out, music=True):
     S, base = p.get("sound", {}), p["_base"]
     n = int(p["_total"] / p["fps"] * R)
     bus = {k: np.zeros((n, 2), np.float32) for k in ("voice", "music", "sfx")}
@@ -146,6 +196,7 @@ def mix(p, out, music=True):
         if m > 0:
             bus[b][max(i, 0):max(i, 0) + m] += x[a:a + m] * 10 ** (db / 20)
     said = [(v, read(base / v["src"], v.get("in", 0), v["to"] - v.get("in", 0) if "to" in v else None, af=v.get("af"))) for v in S.get("voice", [])]
+    listen(p, said)
     even = {}                                                    # 几次录的声音大小不一样：每个档案先调到一样响
     for f in {v["src"] for v, _ in said}:
         l = loud(np.concatenate([x for v, x in said if v["src"] == f]))
@@ -154,7 +205,7 @@ def mix(p, out, music=True):
         f = min(int(.012 * R), len(x) // 2)
         x[:f] *= np.linspace(0, 1, f)[:, None]
         x[-f:] *= np.linspace(1, 0, f)[:, None]
-        add("voice", x, when(p, v["at"]), v.get("db", 0) + even[v["src"]])
+        add("voice", x, placed(p, v, x), v.get("db", 0) + even[v["src"]])
     m = S.get("music")
     if music and m:
         af = f"atempo={m['speed']}" if m.get("speed") else None
@@ -170,14 +221,18 @@ def mix(p, out, music=True):
         for s in p["shots"]:
             a, b = int(s["_t"] * R), int((s["_t"] + s["_n"] / p["fps"]) * R)
             g[a:b] = float(s.get("hype", 0))
-        busy = sorted((when(p, v["at"]), when(p, v["at"]) + len(x) / R) for v, x in said)      # hype 里有人讲话，鼓就先退；两句隔不到半秒当成一句，不会一上一下
+        busy = sorted((placed(p, v, x), placed(p, v, x) + len(x) / R) for v, x in said)      # 有人讲话的地方；两句隔不到半秒当成一句，不会一上一下
+        talk = np.zeros(n, np.float32)
         for i, (a, b) in enumerate(busy):
             if i + 1 < len(busy) and busy[i + 1][0] - b < .5:
                 b = busy[i + 1][0]
-            g[max(0, int((a - .06) * R)):int((b + .06) * R)] = 0
+            talk[max(0, int((a - .06) * R)):int((b + .06) * R)] = 1
         k = int(.10 * R)
-        g = np.convolve(np.pad(g, (k // 2, k - k // 2 - 1), "edge"), np.ones(k) / k, "valid")[:n, None]
-        bus["music"] = full[:n] * g * 10 ** (m.get("db_hype", 0) / 20) + thin[:n] * (1 - g) * 10 ** (m.get("db_talk", -13) / 20)
+        ease = lambda z: np.convolve(np.pad(z, (k // 2, k - k // 2 - 1), "edge"), np.ones(k) / k, "valid")[:n, None]
+        g, talk = ease(g), ease(talk)
+        over = 10 ** (m.get("db_over", -7) / 20)                 # hype 里有人讲话：整首退 7 分贝，低音鼓留着
+        bus["music"] = full[:n] * g * (1 - talk * (1 - over)) * 10 ** (m.get("db_hype", 0) / 20) + thin[:n] * (1 - g) * 10 ** (m.get("db_talk", -13) / 20)
+        hyped = g[:, 0] > .6
         f = int(m.get("fade", .8) * R)
         bus["music"][-f:] *= np.linspace(1, 0, f)[:, None]
         f = int(m.get("fade_in", 0) * R)
@@ -198,8 +253,9 @@ def mix(p, out, music=True):
         on = np.zeros(n, bool)
         for a, b in busy:
             on[max(0, int(a * R)):int(b * R)] = True
-        d = loud(bus["voice"][on]) - loud(bus["music"][on])
-        note = f"讲话的时候音乐比人声小 {d:.0f} dB（11–16 刚好：小过 11 听不清讲什么，大过 16 会没有气氛。改 music 的 db_talk，预设 -13）"
+        gap = lambda z: loud(bus["voice"][z]) - loud(bus["music"][z]) if z.sum() > R else None
+        a, b = gap(on & ~hyped), gap(on & hyped)
+        note = (f"平常讲话的时候音乐比人声小 {a:.0f} dB（11–16 刚好：小过 11 听不清讲什么，大过 16 没有气氛。改 db_talk，预设 -13）" if a is not None else "") + (f"；hype 里讲话小 {b:.0f} dB（4–9 刚好：鼓要听得到。改 db_over，预设 -7）" if b is not None else "")
         print(note)
     y = bus["voice"] + bus["music"] + bus["sfx"]
     y *= 10 ** ((S.get("lufs", -14.5) - loud(y)) / 20)

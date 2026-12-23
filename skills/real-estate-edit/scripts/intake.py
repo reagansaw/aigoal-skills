@@ -163,6 +163,9 @@ def main():
     q.add_argument("dst", type=pathlib.Path)
     q.add_argument("boxes", nargs="+")
     a = ap.parse_args()
+    at = {"scan": "folder", "gaps": "file", "wipe": "src"}[a.do]
+    if not getattr(a, at).exists():
+        ap.error(f"找不到：{getattr(a, at)}")
     if a.do == "scan":
         scan(a.folder.resolve(), a.out.resolve())
     elif a.do == "gaps":

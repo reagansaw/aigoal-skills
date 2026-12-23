@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """出片后自己检查一遍，不用一格一格看。
   python3 check_film.py plan.json 片.mp4 --facts 事实.md --sheet 检查图.jpg
-查什么：字有没有出画、压到脸、被挡太多、停得太短；画面上和口播里每个数字在事实档案里找不找得到；
+查什么：字有没有出画、压到脸、叠到标注、被挡太多、停得太短；画面上和口播里每个数字在事实档案里找不找得到；
         哪些镜头有「效果示意」标注、哪些没有；镜头有没有踩在拍子上；头尾有没有黑格；画幅、长度、响度。
 ✗ 一定要修；△ 自己看一眼再决定。错别字机器看不出来，最后会把所有的字列出来给你念一遍。"""
 import argparse
@@ -52,7 +52,11 @@ def items(p):
     W, H = p.get("size", [1080, 1920])
     for k, s in enumerate(p["shots"]):
         t0, sec = s["_t"], s["_n"] / p["fps"]
+        if any("_off" in it for x in p["shots"][k + 1:k + 2] for it in x.get("text", [])):
+            sec = 1e3                                         # 跨过看不见的接点，字会留到下一个镜头：停多久照它自己的 to 算
         for it in s.get("text", []):
+            if "_off" in it:                                  # 上一个镜头带过来的，前面已经算过
+                continue
             for q in (film.LAYOUT[it["type"]](it, W, H) if it.get("type") in film.LAYOUT else [it]):
                 yield from one(q, k, t0, sec)
     for o in p["_over"]:
@@ -75,12 +79,22 @@ def one(q, k, t0, sec):
         yield k, t0 + q.get("at", 0), t0 + min(sec, q.get("to", sec)), q["t"], q
 
 
+def label(p, s):
+    """这个镜头的标注（效果示意）在画面里占哪一块，像素。没有标注就是 None。"""
+    t = s.get("note", p.get("note") if s.get("ai") else None)
+    if not t:
+        return None
+    W, H = p.get("size", [1080, 1920])
+    y = s.get("note_y", p.get("note_y", .142))
+    return round(.06 * W), round((y - .0075) * H), round(.06 * W) + film._word(t, "round", 400, False, 0., None, .0098 * H, None, .92, False).w, round((y + .0075) * H)
+
+
 def look(a):
-    """一个镜头里的每个字：单独画出来，量它占哪里、压到脸没有、被挡掉多少。"""
+    """一个镜头里的每个字：单独画出来，量它占哪里、压到脸没有、被挡掉多少、有没有叠到标注。"""
     path, k, todo = a
     cv.setNumThreads(1)
     p = film.load(path)
-    s, out = p["shots"][k], []
+    s, out, tag = p["shots"][k], [], label(p, p["shots"][k])
     man = s.get("person", any(x.get("behind") or x.get("follow") or any(w.get("behind") for w in x.get("words", [])) for x in s.get("text", [])))
     p["shots"] = [dict(x, text=[], note=None, ai=False, cut="cut") if i == k else x for i, x in enumerate(p["shots"])]
     S = film.Shot(p, k)
@@ -106,12 +120,12 @@ def look(a):
             x = im.copy()
             S.write(x, it, j / p["fps"], C, idx, hd, person, keep)
             ims.append(x)
-        out.append((k, t, word, *judge(ims, q, face)))
+        out.append((k, t, word, *judge(ims, q, face, tag)))
     S.rd.close()
     return out
 
 
-def judge(ims, q, face):
+def judge(ims, q, face, tag=None):
     H, W = ims[0].shape[:2]
     m = (np.abs(ims[1].astype(np.int16) - ims[0]).max(2) > 46).astype(np.uint8)
     m = cv.morphologyEx(m, cv.MORPH_OPEN, np.ones((3, 3), np.uint8))
@@ -130,6 +144,8 @@ def judge(ims, q, face):
         bad.append(("△", "太靠下，会给文案和账号名盖住"))
     if m[round(.52 * H):, round(.88 * W):].any():
         bad.append(("△", "右下角是点赞那排按钮，字往左挪"))
+    if tag and m[tag[1]:tag[3], tag[0]:tag[2]].any():
+        bad.append(("✗", "跟标注叠在一起，把字放低，或者用 note_y 把标注放高"))
     if face:
         x0, y0, x1, y1 = (max(0, round(v)) for v in face)
         f = m[y0:y1, x0:x1]
@@ -140,6 +156,21 @@ def judge(ims, q, face):
         if full and m.sum() / full < .58:
             bad.append(("✗", f"被挡掉 {100 - 100 * m.sum() / full:.0f}%，看不出是什么字"))
     return box, bad
+
+
+def flashes(video, fps):
+    """整个画面忽亮忽暗，任何一秒里最多几次（亮起来再暗下去算一次）。一秒超过三次，对光敏感的人看了会不舒服。"""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-an", "-vf", "scale=27:48:flags=area,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+    L = ((np.frombuffer(raw, np.uint8).reshape(-1, 27 * 48) / 255.) ** 2.2).mean(1)
+    ev, way, top, bot = [], 0, L[0], L[0]
+    for i, v in enumerate(L):
+        top, bot = max(top, v), min(bot, v)
+        if way != 1 and v - bot >= .1:
+            ev, way, top = ev + [i], 1, v
+        elif way != -1 and top - v >= .1:
+            ev, way, bot = ev + [i], -1, v
+    best = max(((sum(i <= x < i + fps for x in ev) // 2, i) for i in ev), default=(0, 0))
+    return best[0], best[1] / fps
 
 
 def printed(video, zh):
@@ -176,6 +207,9 @@ def main():
     ap.add_argument("--facts", help="事实档案（官方 brochure 抄下来的 .md / .txt）")
     ap.add_argument("--sheet", help="头尾和每个镜头中间排成一张图")
     a = ap.parse_args()
+    for f in (a.plan, a.film, a.facts):
+        if f and not pathlib.Path(f).exists():
+            ap.error(f"找不到这个档案：{f}")
     p, res = film.load(a.plan), []
     say = lambda ok, *x: (res.append(ok), print(ok, *x))
     W, H = p.get("size", [1080, 1920])
@@ -191,6 +225,9 @@ def main():
     say("✗" if blk else "✓", "黑画面：" + ("、".join(f"{x}–{y} 秒" for x, y in blk) if blk else "没有"))
     fr = re.findall(r"freeze_start: ([\d.]+)", o)
     say("△" if fr else "✓", "画面停住不动超过 1.2 秒：" + ("、".join(f"{float(x):.1f} 秒起" for x in fr) if fr else "没有"))
+
+    nf, tf = flashes(a.film, p["fps"])
+    say("✗" if nf > 3 else "✓", f"忽亮忽暗：最密的一秒里 {nf} 次" + (f"（{tf:.1f} 秒起）。一秒不可以超过三次，把 light 或 hit 的 power 减小" if nf > 3 else ""))
 
     # 2 镜头踩拍
     beat = 60 / p.get("bpm", 125)
@@ -208,7 +245,7 @@ def main():
     jobs = {}
     for k, x, y, t, q in L:
         if q is not None and y > x:
-            jobs.setdefault(k, []).append((x + min(.5, (y - x) * .6), t, q))
+            jobs.setdefault(k, []).append((x + (.02 if q.get("stick") is True else min(.5, (y - x) * .6)), t, q))        # 粘在画面上会被带走的字，看它一开始在哪里
     with cf.ProcessPoolExecutor(film.workers()) as ex:
         seen = sorted((x for r in ex.map(look, [(a.plan, k, v) for k, v in jobs.items()]) for x in r), key=lambda x: x[1])
     n = 0
@@ -217,8 +254,8 @@ def main():
             n += 1
             say(ok, f"{t:5.2f}s「{word}」{why}" + (f"（左 {box[0]:.2f} 上 {box[1]:.2f} 右 {box[2]:.2f} 下 {box[3]:.2f}）" if box else ""))
     if not n:
-        say("✓", f"{len(seen)} 个字：没有出画、没有压到脸、没有被挡到看不出")
-    fast = [(x, t, y - x) for k, x, y, t, q in L if y - x < max(.32, .055 * len(t))]
+        say("✓", f"{len(seen)} 个字：没有出画、没有压到脸、没有叠到标注、没有被挡到看不出")
+    fast = [(x, t, y - x) for k, x, y, t, q in L if y - x < max(.32, .055 * len(t)) and not (q and q.get("stick") is True)]
     say("△" if fast else "✓", "停得太短的字：" + ("、".join(f"{x:.2f}s「{t}」只有 {d:.2f} 秒" for x, t, d in fast) if fast else "没有"))
 
     # 5 数字对资料

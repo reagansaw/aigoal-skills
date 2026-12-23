@@ -29,7 +29,10 @@ X264 = ["-c:v", "libx264", "-preset", "fast", "-crf", "14", "-pix_fmt", "yuv420p
 
 
 def probe(p):
-    r = json.loads(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate:format=duration", "-of", "json", str(p)], capture_output=True, text=True, check=True).stdout)
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate:format=duration", "-of", "json", str(p)], capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit(f"{'这段影片打不开' if pathlib.Path(p).exists() else '找不到这段影片'}：{p}")
+    r = json.loads(r.stdout)
     a, b = map(int, r["streams"][0]["r_frame_rate"].split("/"))
     return r["streams"][0]["width"], r["streams"][0]["height"], a / b, float(r["format"]["duration"])
 
@@ -159,6 +162,8 @@ def main():
     ap.add_argument("--sheet")
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
+    if not pathlib.Path(a.file).exists():
+        ap.error(f"找不到这个档案：{a.file}")
     if a.do == "shots":
         return shots(pathlib.Path(a.file), pathlib.Path(a.out))
     p = pathlib.Path(a.file).resolve()

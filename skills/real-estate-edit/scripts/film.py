@@ -25,16 +25,20 @@ import numpy as np
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import effects as fx  # noqa: E402
+import motion as mo  # noqa: E402
 import property_type as pt  # noqa: E402
 from property_type import T2, Word, back, clamp, draw, imread, imwrite, out3, out5, place, plane, smooth  # noqa: E402
 
-X264 = ["-c:v", "libx264", "-preset", "fast", "-crf", "16", "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
+X264 = ["-c:v", "libx264", "-preset", "faster", "-crf", "15", "-threads", "2", "-x264-params", "rc-lookahead=8:ref=1", "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
 TO709 = "scale=in_range=full:out_range=limited:out_color_matrix=bt709,format=yuv420p"
 
 
 # ---------- 读素材 ----------
 def probe(p):
-    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate:format=duration", "-of", "json", str(p)], capture_output=True, text=True, check=True)
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate:format=duration", "-of", "json", str(p)], capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit(f"{'这段影片打不开' if pathlib.Path(p).exists() else '找不到这段影片'}：{p}")
     d = json.loads(r.stdout)
     a, b = map(int, d["streams"][0]["r_frame_rate"].split("/"))
     return d["streams"][0]["width"], d["streams"][0]["height"], a / b, float(d["format"].get("duration") or 0)
@@ -58,31 +62,13 @@ def need(p):
     return im
 
 
-def _moved(a, b):
-    """两格之间整个画面移了多少像素。看不准就当没有移。"""
-    f = [cv.cvtColor(cv.resize(x, None, fx=.125, fy=.125, interpolation=cv.INTER_AREA), cv.COLOR_BGR2GRAY).astype(np.float32) for x in (a, b)]
-    (x, y), sure = cv.phaseCorrelate(f[0], f[1], cv.createHanningWindow(f[0].shape[::-1], cv.CV_32F))
-    return (x * 8, y * 8) if sure > .1 else (0., 0.)
-
-
-def _shutter(ims):
-    """几格叠成一格，像相机的快门：两格之间的空档沿着移动的方向补满，看起来是糊，不是几个影子。"""
-    dx, dy = _moved(ims[0], ims[1])
-    n = min(8, math.ceil(math.hypot(dx, dy) / 6)) if math.hypot(dx, dy) > 8 else 1
-    h, w = ims[0].shape[:2]
-    o = np.zeros((h, w, 3), np.float32)
-    for i, im in enumerate(ims):
-        for k in range(n if i < len(ims) - 1 else 1):
-            cv.accumulate(im if not k else cv.warpAffine(im, np.float32([[1, 0, dx * k / n], [0, 1, dy * k / n]]), (w, h), borderMode=cv.BORDER_REFLECT_101), o)
-    return np.rint(o / ((len(ims) - 1) * n + 1)).astype(np.uint8)
-
-
 class Reader:
     """顺着时间读影片，只留几格在内存；照片就一直是同一格；grow = 几张同机位的图从下往上长。"""
 
     def __init__(s, shot, base, W, H):
-        s.W, s.H, s.shot, s.pipe, s.buf, s.i = W, H, shot, None, {}, -1
+        s.W, s.H, s.shot, s.pipe, s.buf, s.i, s.low = W, H, shot, None, {}, -1, 0
         s.start = float(shot.get("in", 0))
+        s.smooth, s.slow, s.fast = shot.get("smooth", True), mo.Flow(.5), mo.Flow(.25)
         if "grow" in shot:
             s.kind = "grow"
             s.st = [(cover(need(base / p), W, H, shot.get("crop")), t) for p, t in shot["grow"]]
@@ -108,27 +94,53 @@ class Reader:
             return False
         s.i += 1
         s.buf[s.i] = np.frombuffer(b, np.uint8).reshape(s.H, s.W, 3)
-        for k in [k for k in s.buf if k < s.i - 14]:
+        for k in [k for k in s.buf if k < min(s.low, s.i)]:               # 用过的马上放掉，一格就 6MB
             del s.buf[k]
         return True
 
     def frames(s, a, b):
-        """第 a 到第 b 格（从 in 算起）平均成一格：快的地方自然糊，慢的地方清楚。"""
-        i0, i1 = int(math.floor(a + .5)), int(math.floor(b + .5))
-        idx = list(range(i0, max(i1, i0 + 1)))
-        if len(idx) > 9:
-            idx = [idx[round(k * (len(idx) - 1) / 8)] for k in range(9)]
-        while s.i < idx[-1] and s._next():
+        """第 a 格的原图（整数格，跟踪用）。"""
+        i = s.low = max(int(math.floor(a + .5)), 0)
+        while s.i < i and s._next():
             pass
-        got = [min(max(k, min(s.buf)), s.i) for k in idx]
-        if len(set(got)) == 1:
-            return s.buf[got[0]].copy(), got
-        return _shutter([s.buf[k] for k in dict.fromkeys(got)]), got
+        i = min(max(i, min(s.buf)), s.i)
+        return s.buf[i].copy(), [i]
+
+    def at(s, a, b, go=0.):
+        """快门从素材第 a 格开到第 b 格（小数）。慢：生出中间那一格，不会一顿一顿。快：把一路上的每一格沿着动的方向抹开。go = 这段路每格大约走几个画面宽。"""
+        s.low = int(a)
+        while s.i < math.ceil(b) and s._next():
+            pass
+        lo, hi = min(s.buf), s.i
+        a, b = min(max(a, lo), hi), min(max(b, lo), hi)
+        m = (a + b) / 2
+        if b - a < 1.15:
+            i = min(int(m), hi)
+            return (s.buf[i].copy() if i >= hi or not s.smooth else s.slow.between(i, s.buf[i], i + 1, s.buf[i + 1], m - i)), m
+        per = min(6, max(1, math.ceil(go * s.W / 5)))                 # 每两格之间补几张
+        n = min(34, max(3, math.ceil((b - a) * per)))
+        z = 2 if go * s.W * (b - a) > 110 else 1                      # 糊得很长的那几格，用一半大小去抹：看不出分别，快四倍
+        w, h = s.W // z, s.H // z
+        gx, gy = mo._xy(w, h)
+        o, last = np.zeros((h, w, 3), np.float32), (None, None, None)
+        for q in np.linspace(a, b, n):
+            i = min(int(q), hi)
+            f = float(q - i)
+            if last[0] != i:
+                last = i, s.buf[i] if z == 1 else cv.resize(s.buf[i], (w, h), interpolation=cv.INTER_AREA), None
+            im = last[1]
+            if f > .06 and i < hi:
+                if last[2] is None:
+                    last = i, im, cv.resize(s.fast.pair(i, s.buf[i], i + 1, s.buf[i + 1])[0], (w, h), interpolation=cv.INTER_LINEAR) / (s.fast.k * z)
+                im = cv.remap(im, gx - f * last[2][..., 0], gy - f * last[2][..., 1], cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT_101)
+            cv.accumulate(im, o)
+        o = np.rint(o / n).astype(np.uint8)
+        return (o if z == 1 else cv.resize(o, (s.W, s.H), interpolation=cv.INTER_CUBIC)), m
 
     def grow(s, t):
         k = max(i for i, (_, a) in enumerate(s.st) if t >= a or i == 0)
         im, a = s.st[k]
-        d = s.shot.get("grow_sec", .32)
+        d = s.shot.get("grow_sec", .32)                                 # 0 = 直接换（一拍一张，跟着鼓点跳）
         if k == 0 or t >= a + d:
             return im.copy()
         y = np.arange(s.H, dtype=np.float32)[:, None]
@@ -149,18 +161,6 @@ class Reader:
 
 
 # ---------- 快慢 ----------
-@functools.lru_cache(None)
-def _ramp(kind, lo):
-    u = np.linspace(0, 1, 2001)
-    v = {"flat": np.ones_like(u), "fsf": lo + (1 - lo) * np.abs(2 * u - 1) ** 2.2, "fs": lo + (1 - lo) * (1 - u) ** 2.2, "sf": lo + (1 - lo) * u ** 2.2}[kind]
-    c = np.concatenate([[0], np.cumsum((v[1:] + v[:-1]) / 2)])
-    return c / c[-1]
-
-
-def ramp(u, kind="flat", lo=.2):
-    return float(np.interp(clamp(u), np.linspace(0, 1, 2001), _ramp(kind, lo)))
-
-
 def follow(M, n, fps):
     """map = [[镜头第几秒, 素材第几秒], …]：讲到哪里，画面就走到哪里。中间直线连，转角顺一下，忽快忽慢才不会一顿一顿。"""
     M, k = np.asarray(M, np.float64), 8
@@ -173,83 +173,239 @@ def follow(M, n, fps):
     return np.convolve(y, w / w.sum(), "valid")[::k][:n + 2]
 
 
-# ---------- 转场 ----------
-CUTS = {"cut": (0, 0), "flash": (0, 5), "smash": (4, 5), "whip_l": (4, 5), "whip_r": (4, 5), "whip_u": (4, 5), "whip_d": (4, 5), "spin": (5, 6), "bulge": (3, 6), "dive": (6, 4), "wipe": (0, 6)}
-SOUND_OF = {"flash": "flash", "smash": "boom", "whip_l": "whoosh", "whip_r": "whoosh2", "whip_u": "whoosh", "whip_d": "whoosh2", "spin": "spin", "bulge": "zoom", "dive": "zoom", "wipe": "swipe"}
+# ---------- 接点 ----------
+CUTS = ["cut", "go", *fx.STILL[1:], *fx.WAY, *fx.ALIAS]
+SOUND_OF = {"go": "whoosh", "flash": "flash", "slam": "boom", "push": "zoom", "pull": "zoom", "whip_l": "whoosh", "whip_r": "whoosh2", "whip_u": "whoosh", "whip_d": "whoosh2", "roll": "spin", "roll_l": "spin", "bank_l": "whoosh", "bank_r": "whoosh2", "wipe": "swipe"}
+RAMP = {"flat": (0, 0), "u": (1, 1), "fsf": (1, 1), "fs": (1, 0), "sf": (0, 1)}                   # 头、尾要不要加速
 
 
-def _zr(kind, p, out):
-    """强度 p 的时候，画面放大多少、转多少弧度。"""
-    z, r = {"smash": (2.4 if out else .8, 0), "dive": (5.5 if out else .5, 0), "spin": (.9, 62 if out else -52), "bulge": (1.1 if out else .55, 0)}[kind]
-    return 1 + z * p, math.radians(r) * p
+@functools.lru_cache(64)
+def _own(f, crop, size, cache):
+    q = pathlib.Path(cache) / f"path5-{hashlib.md5(f'{f}|{os.path.getsize(f)}|{os.stat(f).st_mtime_ns}'.encode()).hexdigest()[:12]}.npz"
+    if not q.exists():
+        m, fps, deep = mo.path_of(f)
+        t = q.with_name(f"{q.stem}-{os.getpid()}.npz")
+        np.savez(t, m=m, fps=fps, deep=deep, wh=mo.size_of(f)[:2])
+        os.replace(t, q)
+    z = np.load(q)
+    m, (w, h), (W, H) = z["m"].copy(), z["wh"], size
+    m[:, :2] *= fx.K * w / math.sqrt((w * w + h * h) / 12)              # 素材自己的宽高 → 成片的「画面宽」
+    m[:, 2:] *= max(W / w, H / h) * crop * w / W
+    return m, float(z["fps"]), len(m) / float(z["fps"])
 
 
-def _sim(z, r, cx, cy):
-    c, k = math.cos(r) * z, math.sin(r) * z
-    return T2(cx, cy) @ np.array([[c, -k, 0], [k, c, 0], [0, 0, 1]]) @ T2(-cx, -cy)
+def own(p, d):
+    """这支素材自己怎么走（每一格：放大、转、右、下，画面宽/秒），一秒几格，一共几秒。照片没有。"""
+    if "src" not in d or pathlib.Path(d["src"]).suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
+        return None
+    return _own(str((p["_base"] / d["src"]).resolve()), float((d.get("crop") or (.5, .5, 1.))[2]), tuple(p.get("size", [1080, 1920])), str(p["_cache"]))
 
 
-def _smear(im, kind, p0, p1, side, at):
-    """快门打开到关上这段路，连续地糊开（不是叠几个影子）。"""
-    H, W = im.shape[:2]
-    out, kw = side == "out", dict(flags=cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT_101)
-    if kind.startswith("whip"):                           # 甩：先移到路的中间，再顺着方向抹开
-        hor, m = kind[-1] in "lr", (p0 + p1) / 2
-        L = W if hor else H
-        d, n = m * .95 * L * (-1 if out else 1) * (1 if kind[-1] in "lu" else -1), int(abs(p1 - p0) * .95 * L) | 1
-        h, z = n // 2, 1 + .05 * m
-        M = T2(d + h if hor else 0, 0 if hor else d + h) @ _sim(z, 0, W / 2, H / 2)
-        big = cv.warpPerspective(im, M, (W + 2 * h, H) if hor else (W, H + 2 * h), **kw)
-        if n < 3:
-            return big
-        return cv.blur(big, (n, 1))[:, h:h + W] if hor else cv.blur(big, (1, n))[h:h + H]
-    a, b = sorted((_zr(kind, p0, out), _zr(kind, p1, out)))
-    cx, cy = at[0] * W, at[1] * H
-    acc = cv.warpPerspective(im, _sim(*a, cx, cy), (W, H), **kw)
-    far = max(b[0] / a[0] - 1, abs(b[1] - a[1])) * math.hypot(max(cx, W - cx), max(cy, H - cy))
-    k = min(7, max(0, math.ceil(math.log2(max(far, 1) / 2.5))))
-    for i in range(k):                                    # 每次对折一半：7 次就等于 128 张叠起来
-        f = 2. ** (i - k)
-        acc = cv.addWeighted(acc, .5, cv.warpPerspective(acc, _sim((b[0] / a[0]) ** f, (b[1] - a[1]) * f, cx, cy), (W, H), **kw), .5, 0)
-    return acc
+def is_go(kind):
+    return kind == "go" or fx.name_of(kind) in fx.WAY
 
 
-@functools.lru_cache(8)
-def _grid(W, H):
-    y, x = np.mgrid[0:H:8, 0:W:8].astype(np.float32)
-    return (x - W / 2) / (H / 2), (y - H / 2) / (H / 2)
+def times(p, k, raw=False):
+    """第 k 个镜头每一格要拿素材的第几格（从 in 算起，小数；多一个头一个尾）。照片回 None，第二个是「走到第几成」。
+    看不见的接点两边方向不一样（往前飞，接上往旁边走），接的那一刻先收慢，再走起来，不会一格之内硬转弯。头尾两格不变，隔壁才对得上。raw = 还没有收的。"""
+    pos, prog = _times(p, k, raw)
+    d, S, n, fps = p["shots"][k], p["shots"], p["shots"][k]["_n"], p["fps"]
+    if raw or pos is None or d.get("ramp") == "fly" or d.get("_lips"):
+        return pos, prog
+    t, te, w = (np.arange(n) + .5) / fps, min(.3, .45 * n / fps), np.ones(n)
+    ease = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))
+    if k and d.get("cut") == "join":
+        c = turn(p, k)
+        w *= c + (1 - c) * ease(t / te)
+    if k + 1 < len(S) and S[k + 1].get("cut") == "join":
+        c = turn(p, k + 1)
+        w *= c + (1 - c) * ease((n / fps - t) / te)
+    v = np.diff(pos) * w
+    if w.min() < .97 and v.sum() > 1e-6:
+        pos = pos[0] + np.concatenate([[0], np.cumsum(v * (pos[-1] - pos[0]) / v.sum())])
+    return pos, prog
 
 
-def transition(im, kind, p0, p1, side, at=(.5, .5)):
-    """p0、p1：这一格快门打开和关上时的强度（1 = 切点）。中间平均起来就是动态模糊。"""
-    H, W = im.shape[:2]
-    if kind == "flash":
-        return np.clip(im + (255 - im.astype(np.float32)) * p0 * .92, 0, 255).astype(np.uint8)
-    acc = _smear(im, kind, p0, p1, side, at)
-    if kind == "bulge":                                   # 广角变形：四角往外拉
-        gx, gy = _grid(W, H)
-        k = 1 - .62 * p0 * (gx * gx + gy * gy) / 1.3
-        mx, my = cv.resize(gx * k * H / 2 + W / 2, (W, H)), cv.resize(gy * k * H / 2 + H / 2, (W, H))
-        acc = cv.remap(acc, mx, my, cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT_101)
-    if kind in ("smash", "dive"):
-        acc = acc.astype(np.float32) * (1 + .9 * p0) + 60 * p0 * p0
-    return np.clip(acc, 0, 255).astype(np.uint8)
+def turn(p, k):
+    """第 k 刀是看不见的接：前后两个镜头是不是往同一个方向走。1 = 同方向，不用慢；0.2 = 刚好相反，要收到几乎停才掉头。"""
+    a, b = tail(p, k - 1, "out", raw=True) + push_of(p, k - 1, "out"), tail(p, k, "in", raw=True) + push_of(p, k, "in")
+    na, nb = np.linalg.norm(a), np.linalg.norm(b)
+    return 1. if min(na, nb) < .02 else float(np.clip((1 + a @ b / (na * nb)) / 2, .2, 1))
 
 
-def strength(kind, j, n, fps):
-    """这个镜头第 j 格（共 n 格）在转场里的强度：回传 (进场 p0,p1) 或 None。"""
-    m = CUTS[kind][1]
-    if j < m:
-        f = lambda x: max(0., 1 - (x + .2) / m) ** 2.1
-        return f(j), f(j + .8)
+def push_of(p, k, side, sec=.30):
+    """cam 写的那一份：头 / 尾那几格后期自己加了多少运镜（放大, 转, 右, 下）。"""
+    d, n, fps = p["shots"][k], p["shots"][k]["_n"], p["fps"]
+    c = d.get("cam") or {}
+    if not c or d.get("ramp") == "fly":
+        return np.zeros(4)
+    r = min(n, round(sec * fps)) / n
+    g = lambda q, x, v: float(np.interp(x, np.linspace(0, 1, len(c[q])), c[q])) if q in c else v
+    at = lambda x: np.array([math.log(g("z", x, 1.)) * fx.K, math.radians(g("r", x, 0.)) * fx.K, g("x", x, 0.), g("y", x, 0.)])
+    return at(r) - at(0) if side == "in" else at(1) - at(1 - r)
 
 
-def strength_out(kind, j, n):
-    m = CUTS[kind][0]
-    if j >= n - m:
-        k = j - (n - m)
-        f = lambda x: min(1., (x + .55) / (m + .2)) ** 1.9
-        return f(k), f(k + .8)
+def _times(p, k, raw=False):
+    d, fps, n = p["shots"][k], p["fps"], p["shots"][k]["_n"]
+    T, S = n / fps, p["shots"]
+    lips = d.get("_lips")
+    inn, out = RAMP.get(d.get("ramp"), (int(k > 0 and is_go(d.get("cut", "cut"))), int(k + 1 < len(S) and is_go(S[k + 1].get("cut", "cut")))))
+    if lips:
+        inn = out = 0
+    pw = d.get("power", 1.)
+    prog = mo.curve(n, fps, inn * pw, out * pw)
+    q = own(p, d)
+    if q is None:
+        return None, prog
+    m, f, whole = q
+    if d.get("ramp") == "fly" and "map" not in d:                              # 从 A 飞到 B：两头跟隔壁镜头一样快，不会起飞时扯一下、落地时先停死再动
+        i0 = int(round(float(d.get("in", 0)) * f))
+        c = m[i0:i0 + int(round(float(d["span"]) * f))] if "span" in d else m[i0:]
+        ends = (.28, .28) if raw else [pace(p, k - 1, "out") if k else .28, pace(p, k + 1, "in") if k + 1 < len(S) else .28]
+        return mo.flight(c, f, n, fps, float(d.get("peak", .36)), *ends), prog
+    if "map" in d:
+        t = np.maximum(follow(d["map"], n, fps) - float(d.get("in", max(0, d["map"][0][1] - .08))), 0) * f
+        return t[:n + 1], np.linspace(0, 1, n + 1)
+    i0 = int(round(float(d.get("in", 0)) * f))
+    left = max(.04, whole - i0 / f)
+    v = mo.speed(m[i0:])
+    if "span" in d:
+        span = min(float(d["span"]), left)
+    elif lips:
+        span = T
+    elif inn or out:
+        span = min(left, 2.5 * (T + 1.96 * inn + 1.93 * out))
+    else:                                                               # 没有加速的镜头：素材走得太慢就放快一点，最多 2.2 倍，画面才不会像照片
+        span = min(left, T * min(2.2, max(1., .15 / max(.01, float(np.median(v[:max(4, int(T * f))]))))))
+    c = m[i0:i0 + max(2, int(round(span * f)))]
+    if not (inn or out):
+        return np.linspace(0, 1, n + 1) * span * f, prog
+    return mo.retime(c, n, fps, inn * pw, out * pw, d.get("by", "path" if float(np.median(mo.speed(c))) > .015 else "time")), prog
+
+
+def pace(p, k, side):
+    """这个镜头头 / 尾那 0.1 秒，画面走多快（画面宽 / 秒）。"""
+    d = p["shots"][k]
+    if d.get("ramp") == "fly" and "map" not in d:
+        return .28
+    q, (pos, _) = own(p, d), times(p, k)
+    cam = np.linalg.norm(push_of(p, k, side, .12)) / .12
+    if q is None or pos is None:
+        return float(np.clip(max(.10, cam), .05, .7))
+    i0 = float(d.get("in", max(0, d["map"][0][1] - .08) if "map" in d else 0)) * q[1]
+    r = max(2, min(len(pos) - 1, round(.12 * p["fps"])))
+    a, b = (pos[0], pos[r]) if side == "in" else (pos[-1 - r], pos[-1])
+    c = np.concatenate([[0], np.cumsum(mo.speed(q[0]))]) / q[1]
+    go = np.interp([i0 + a, i0 + b], np.arange(len(c)), c)
+    c = turn(p, k if side == "in" else k + 1) if p["shots"][k if side == "in" else k + 1].get("cut") == "join" else 1.        # 要转弯的，接的那一刻收得比这 0.1 秒的平均还慢
+    return float(np.clip(max(cam, (go[1] - go[0]) / (r / p["fps"])) * (.6 + .4 * c), .05, .7))
+
+
+def tail(p, k, side, sec=.30, raw=False):
+    """这个镜头头 / 尾那 0.3 秒，画面自己往哪里走、走了多远：(放大, 转, 右, 下)。"""
+    d = p["shots"][k]
+    q, (pos, _) = own(p, d), times(p, k, raw)
+    if q is None or pos is None:
+        return np.zeros(4)
+    m, f, _ = q
+    i0 = float(d.get("in", max(0, d["map"][0][1] - .08) if "map" in d else 0)) * f
+    r = max(1, min(len(pos) - 1, round(sec * p["fps"])))
+    a, b = (pos[0], pos[r]) if side == "in" else (pos[-1 - r], pos[-1])
+    c = np.concatenate([[[0] * 4], np.cumsum(m[:, :4], 0)]) / f
+    at = lambda x: np.array([np.interp(i0 + x, np.arange(len(c)), c[:, j]) for j in range(4)])
+    return at(b) - at(a)
+
+
+@functools.lru_cache(None)
+def _joint(key, k):
+    p = PLANS[key]
+    d = p["shots"][k]
+    kind = fx.name_of(d.get("cut", "cut"))
+    if not is_go(kind):
+        return kind, np.zeros(4), 0., 0., (.5, .5), (.5, .5)
+    a, b = tail(p, k - 1, "out"), tail(p, k, "in")
+    if kind == "go":                                                    # 照上一个镜头自己走的方向冲出去；它几乎没动，就照下一个镜头的；都没动就往前推
+        v = a if np.linalg.norm(a) > .05 else b if np.linalg.norm(b) > .05 else np.array([1., 0, 0, 0])
+        v = np.where(np.abs(v) < .35 * np.abs(v).max(), 0, v)
+        way = v / np.linalg.norm(v)
+        if np.abs(way[2:]).max() > .8:                                  # 素材自己是横着 / 直着扫的：照甩镜的方法接
+            kind = ("whip_l" if way[2] < 0 else "whip_r") if abs(way[2]) > abs(way[3]) else "whip_u" if way[3] < 0 else "whip_d"
+    else:
+        way = np.array(fx.WAY[kind], np.float64)
+    if kind.startswith("whip"):
+        return kind, np.array(fx.WAY[kind], np.float64), 1., 1., (.5, .5), (.5, .5)
+    pw = d.get("cut_power", 1.)                                          # 一个数字，或 [刀前, 刀后]
+    pa, pb = pw if isinstance(pw, list) else (pw, pw)
+    more = lambda own_far, full, pw: pw * min(1., max(0., 1 - max(0., float(own_far @ way) / np.linalg.norm(way)) / full))          # 素材自己走掉的不用再补
+    aim = lambda v: (float(np.clip(.5 - v[2] * fx.K / v[0], .25, .75)), float(np.clip(.5 - v[3] * 9 / 16 * fx.K / v[0], .3, .7))) if abs(v[0]) > .04 else (.5, .5)
+    return kind, way, more(a, mo.FAR_OUT, pa), more(b, mo.FAR_IN, pb), tuple(p["shots"][k - 1].get("out_at", aim(a))), tuple(d.get("cut_at", aim(b)))
+
+
+PLANS = {}
+
+
+def joint(p, k):
+    """第 k 个镜头前面那一刀：(种类, 方向, 刀前还要补几成, 刀后还要补几成, 刀前对准哪里, 刀后对准哪里)。"""
+    if not 0 < k < len(p["shots"]):
+        return "cut", np.zeros(4), 0., 0., (.5, .5), (.5, .5)
+    PLANS[id(p)] = p
+    return _joint(id(p), k)
+
+
+def line_up(a, b):
+    """把 a 对到 b 上面（同一个画面，差一点点）：回传 (3×3, 三个颜色各乘多少, 每一点还差多少)。对不上就不动。
+    近的东西和远的东西差得不一样多（平台动了，楼下的城市没动），一个 3×3 对不完，剩下的一点一点对。"""
+    H, gain = _whole(a, b)
+    x = np.clip(cv.warpPerspective(a, H, (a.shape[1], a.shape[0]), **fx.MIRROR) * gain, 0, 255).astype(np.uint8)
+    D, left = field(b, x, .05)
+    return H, gain, D if left < .95 else None
+
+
+def field(a, b, soft=.02):
+    """a 的每一点，要去 b 的哪里找同一点：回传 (位移，画面宽的几分之几；对过去以后还差多少 ÷ 原本差多少)。抹平过，画面不会扭。"""
+    h = round(270 * a.shape[0] / a.shape[1])
+    ga, gb = (cv.cvtColor(cv.resize(x, (270, h), interpolation=cv.INTER_AREA), cv.COLOR_BGR2GRAY) for x in (a, b))
+    f = cv.DISOpticalFlow_create(cv.DISOPTICAL_FLOW_PRESET_MEDIUM).calc(ga, gb, None)
+    g = cv.GaussianBlur(ga, (0, 0), 1).astype(np.float32)
+    e = cv.magnitude(cv.Sobel(g, cv.CV_32F, 1, 0), cv.Sobel(g, cv.CV_32F, 0, 1)) + .5                 # 墙、天空看不出动多少，照旁边有花纹的地方
+    D = np.clip(cv.GaussianBlur(f * e[..., None], (0, 0), 270 * soft) / cv.GaussianBlur(e, (0, 0), 270 * soft)[..., None], -12, 12) / 270
+    off = lambda x: float(np.abs(x.astype(np.float32) - ga).mean())
+    return D, off(nudge(gb, D)) / (off(gb) + .05)
+
+
+def nudge(im, D):
+    """照 field 量出来的位移，把 im 推过去。"""
+    h, w = im.shape[:2]
+    d = cv.resize(D, (w, h), interpolation=cv.INTER_LINEAR) * w
+    x, y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+    return cv.remap(im, x + d[..., 0], y + d[..., 1], cv.INTER_LINEAR if w < 400 else cv.INTER_CUBIC, borderMode=cv.BORDER_REFLECT_101)
+
+
+def _whole(a, b):
+    g = [cv.cvtColor(cv.resize(x, None, fx=.5, fy=.5, interpolation=cv.INTER_AREA), cv.COLOR_BGR2GRAY) for x in (a, b)]
+    f = cv.SIFT_create(2500)
+    (k1, d1), (k2, d2) = (f.detectAndCompute(x, None) for x in g)
+    H, gain = np.eye(3), np.clip((b.reshape(-1, 3).mean(0) + 1) / (a.reshape(-1, 3).mean(0) + 1), .8, 1.25)
+    if d1 is None or d2 is None or len(k1) < 12 or len(k2) < 12:
+        return H, gain
+    ok = [q for q, r in (x for x in cv.BFMatcher().knnMatch(d1, d2, k=2) if len(x) == 2) if q.distance < .75 * r.distance]
+    if len(ok) < 24:
+        return H, gain
+    room, few = {}, []                                               # 每一小块最多五个点，不然只对到花纹最多的那一角
+    for x in sorted(ok, key=lambda x: x.distance):
+        c = tuple(int(v * 2 / a.shape[1] * 9) for v in k1[x.queryIdx].pt)
+        room[c] = room.get(c, 0) + 1
+        if room[c] <= 5:
+            few.append(x)
+    for few in (few, ok):                                            # 平均挑的那批对不上，再用全部试一次
+        if len(few) < 24:
+            continue
+        p, q = np.float32([k1[x.queryIdx].pt for x in few]) * 2, np.float32([k2[x.trainIdx].pt for x in few]) * 2
+        M, inl = cv.estimateAffine2D(p, q, None, cv.RANSAC, 4.)
+        if M is not None and inl.sum() >= 20 and np.all(np.abs(np.linalg.svd(M[:, :2])[1] - 1) < .35):   # 隔壁镜头自己推近过，大小会差一截
+            H[:2] = M
+            break
+    return H, gain
 
 
 # ---------- 抠人、跟踪 ----------
@@ -374,6 +530,11 @@ def life(it, t, end):
         o.update(op=clamp(q / .12))
     elif how == "wipe":
         o.update(wipe=clamp(q / it.get("sec", .30)))
+    elif how == "slam":                                   # 从大到小砸下来，落地那一刻最快
+        p = clamp(q / .10)
+        o.update(op=clamp(p * 2.6), sc=1 + .95 * (1 - p * p))
+    elif how == "smear":                                  # 从下面拖着残影冲上来
+        o.update(op=clamp(q / .05), dy=1.5 * (1 - out5(q / .22)))
     elif how in ("slide", "slide_l", "slide_r"):
         o.update(slide=(1 - out5(q / .20)) * (-1 if how == "slide_l" else 1))
     elif how in ("drop", "letters", "type", "pop_l"):
@@ -430,8 +591,9 @@ def word_of(it, W, H):
     return _word(it["t"], it.get("font", "round"), it.get("wght", 900), it.get("it", False), it.get("spacing", 0.), k.get("width"), k.get("cap"), None, it.get("zh", .92), it.get("tab", False))
 
 
-def put(frame, it, t, end, M, W, H, person=None, keep=None, fps=25):
-    """M(sc, dx, dy, slide) → 3×3。处理进出场、动态模糊、遮挡。写了 count 就是会跑的数字：字号照最后那个数定，跑的时候不会忽大忽小。"""
+def put(frame, it, t, end, M, W, H, person=None, keep=None, fps=25, moves=None):
+    """M(sc, dx, dy, slide) → 3×3。处理进出场、动态模糊、遮挡。写了 count 就是会跑的数字：字号照最后那个数定，跑的时候不会忽大忽小。
+    moves：画面自己带着字走（几个 3×3，平均起来就是糊）。"""
     L = life(it, t, end)
     if L is None:
         return
@@ -453,6 +615,14 @@ def put(frame, it, t, end, M, W, H, person=None, keep=None, fps=25):
     if L["slide"] > .02 or L["slide"] < -.02:
         P = life(it, max(float(it.get("at", 0)), t - 1 / fps), end)
         Ms = [M(w, L["sc"], L["dx"] * w.px, L["dy"] * w.px, L["slide"] + (P["slide"] - L["slide"]) * k / 6 * .7) for k in range(7)]
+    else:                                                 # 字自己动得快的时候（砸下来、冲上来）也要糊
+        N = life(it, min(t + .5 / fps, end - 1e-4), end) or L
+        far = max(abs(N["sc"] - L["sc"]) * w.ink_w / 2, abs(N["dy"] - L["dy"]) * w.px)
+        if far > 5:
+            c = min(12, math.ceil(far / 5)) + 1
+            Ms = [M(w, L["sc"] + (N["sc"] - L["sc"]) * k / c, L["dx"] * w.px, (L["dy"] + (N["dy"] - L["dy"]) * k / c) * w.px, 0.) for k in range(c + 1)]
+    if moves:
+        Ms = [S @ m for S in moves for m in (Ms if isinstance(Ms, list) else [Ms])][:40]
     sheen = None
     if "sheen" in it:
         s = (L["q"] - it["sheen"]) / .38
@@ -546,30 +716,82 @@ def head(m):
     return (xs[0] + xs[-1]) / 2, y0, (xs[-1] - xs[0]) * 1.35
 
 
+def glow_plot(frame, it, q, Q, col, k):
+    """框好以后：地里面亮起来；写了 up 就从地上长出一个发光的楼，一层一层上去。q 是框好以后第几秒，Q 是四个角在画面里哪里。
+    up = {"h": 楼高 ÷ 拍摄的高度, "horizon": 地平线在画面多高, "sec": 长几秒, "floors": 几条层线}。拍的人在楼顶那么高，h 就是 1。"""
+    if q <= 0:
+        return
+    H, W = frame.shape[:2]
+    a = smooth(q / .2) * it.get("fill", .26)
+    lay, line = np.zeros((H, W), np.float32), np.zeros((H, W), np.float32)
+    cv.fillPoly(lay, [np.int32(np.round(Q))], a, cv.LINE_AA)
+    if it.get("up"):
+        up = it["up"]
+        hz, z = up.get("horizon", .33) * H, float(up.get("h", 1.)) * back(min(1, q / up.get("sec", .8)), .9)
+        top = lambda v: np.stack([Q[:, 0], hz + (1 - v) * (Q[:, 1] - hz)], 1)                       # 站在平地上的东西：离地平线越远（越近），看起来越高
+        n, th = up.get("floors", 14), max(1, round(k * .3))
+        for e in range(len(Q)):
+            f = (e + 1) % len(Q)
+            cv.fillPoly(lay, [np.int32(np.round([Q[e], Q[f], top(z)[f], top(z)[e]]))], float(lay.max()) * .55 + .03 * e, cv.LINE_AA)
+        for i in range(1, n + 1):
+            v = float(up.get("h", 1.)) * i / n
+            if v <= z:
+                cv.polylines(line, [np.int32(np.round(top(v) * 8))], True, .5, th, cv.LINE_AA, 3)
+        cv.polylines(line, [np.int32(np.round(top(z) * 8))], True, 1., max(2, round(k * .7)), cv.LINE_AA, 3)
+        for e in range(len(Q)):
+            cv.line(line, tuple(int(round(v * 8)) for v in Q[e]), tuple(int(round(v * 8)) for v in top(z)[e]), .9, max(2, round(k * .5)), cv.LINE_AA, 3)
+    soft = cv.resize(cv.GaussianBlur(cv.resize(lay * .5 + line, (W // 4, H // 4), interpolation=cv.INTER_AREA), (0, 0), k * .5), (W, H))
+    g = np.clip(lay + line + soft * .8, 0, 1)[..., None]
+    frame[:] = np.clip(frame + (255 - frame.astype(np.float32)) * g * np.array(col, np.float32) / 255, 0, 255).astype(np.uint8)
+
+
 def route(frame, it, t, end, C, W, H, Ht):
-    """地图 / 沙盘上的发光路线：线先走，箭头往前跑，针弹出来，地名跟着。坐标是素材画面里的 0–1。"""
+    """地图 / 沙盘上的发光路线：线先走，箭头往前跑，针弹出来，地名跟着。坐标是素材画面里的 0–1。
+    "close": true 是框一块地：直的边，没有箭头，框好里面亮起来。"front" 是挡在它前面的东西的轮廓，线会从后面过。"up" 从这块地长出一个发光的楼。
+    "gray": 0.9 是框外面全部变黑白、变暗，只有框里面有颜色；到 to 就变回来。只要黑白不要线，就写 "width": 0。"""
     q = t - it.get("at", 0)
     if q < 0 or t >= it.get("to", end):
         return
-    P = np.asarray(it["path"], np.float64) * [W, H]
+    P, box = np.asarray(it["path"], np.float64) * [W, H], it.get("close")
+    P = np.concatenate([P, P[:1]]) if box else P
+    G, bye = C @ Ht, smooth((it.get("to", 1e9) - t) / .22) if box else 1.                   # 框要淡出，不要一下子不见
+    if it.get("gray"):
+        m = np.zeros((H // 2, W // 2), np.float32)
+        cv.fillPoly(m, [np.int32(np.round(cv.perspectiveTransform(P[None], G)[0] / 2))], 1., cv.LINE_AA)
+        m = cv.resize(cv.GaussianBlur(m, (0, 0), W / 360), (W, H))[..., None]
+        m = (1 - m) * it["gray"] * smooth(q / .25) * bye
+        frame[:] = np.clip(frame * (1 - m) + cv.cvtColor(cv.cvtColor(frame, cv.COLOR_BGR2GRAY), cv.COLOR_GRAY2BGR) * .55 * m, 0, 255).astype(np.uint8)
+    if it.get("width") == 0:
+        return
+    old = frame.copy() if box or it.get("front") else None
     A = np.concatenate([[2 * P[0] - P[1]], P, [2 * P[-1] - P[-2]]])
     u = np.linspace(0, 1, 26)[:, None]
-    pts = np.concatenate([.5 * ((2 * b) + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u ** 2 + (-a + 3 * b - 3 * c + d) * u ** 3) for a, b, c, d in zip(A, A[1:], A[2:], A[3:])])
-    pts = cv.perspectiveTransform(pts[None], C @ Ht)[0]
+    pts = np.concatenate([a + (b - a) * u for a, b in zip(P, P[1:])]) if box else np.concatenate([.5 * ((2 * b) + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u ** 2 + (-a + 3 * b - 3 * c + d) * u ** 3) for a, b, c, d in zip(A, A[1:], A[2:], A[3:])])
+    pts = cv.perspectiveTransform(pts[None], G)[0]
     s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
     prog = smooth(q / it.get("sec", .7)) * s[-1]
     at = lambda d: np.array([np.interp(d, s, pts[:, 0]), np.interp(d, s, pts[:, 1])])
     line = np.int32(np.round(np.concatenate([pts[s <= prog], [at(prog)]]) * 8))
-    col = tuple(float(x) for x in pt.hexbgr(it.get("color", "#ff7a1a")))
-    k = it.get("width", .0085) * W
+    col = tuple(float(x) for x in pt.hexbgr(it.get("color", "#38d2ff" if box else "#ff7a1a")))
+    k = it.get("width", .006 if box else .0085) * W
+    if box:
+        glow_plot(frame, it, q - it.get("sec", .7), cv.perspectiveTransform(P[None, :-1], G)[0], col, k)
     g = np.zeros((H // 4, W // 4), np.float32)
     cv.polylines(g, [line // 4], False, 1., max(1, round(k * .9 / 4 * 3)), cv.LINE_AA, 3)
     g = cv.resize(cv.GaussianBlur(g, (0, 0), k * .55), (W, H))[..., None]
     frame[:] = np.clip(frame + (255 - frame.astype(np.float32)) * g * np.array(col, np.float32) / 255 * 1.1, 0, 255).astype(np.uint8)
     cv.polylines(frame, [line], False, col, max(2, round(k)), cv.LINE_AA, 3)
     cv.polylines(frame, [line], False, (235, 245, 255), max(1, round(k * .34)), cv.LINE_AA, 3)
+    if bye < 1:
+        frame[:] = cv.addWeighted(frame, bye, old, 1 - bye, 0)
+    if it.get("front"):
+        m = np.zeros(frame.shape[:2], np.uint8)
+        for f in it["front"] if isinstance(it["front"][0][0], list) else [it["front"]]:
+            cv.fillPoly(m, [np.int32(np.round(cv.perspectiveTransform((np.asarray(f, np.float64) * [W, H])[None], G)[0]))], 255, cv.LINE_AA)
+        m = cv.GaussianBlur(m, (0, 0), W / 900)[..., None] / 255.
+        frame[:] = np.rint(frame * (1 - m) + old * m).astype(np.uint8)
     gap = k * 6.5
-    for d in np.arange((q * k * 26) % gap, prog - k * 2, gap):
+    for d in () if box else np.arange((q * k * 26) % gap, prog - k * 2, gap):
         a, b = at(d), at(d + 2)
         v = (b - a) / (np.linalg.norm(b - a) + 1e-6)
         n = np.array([-v[1], v[0]])
@@ -593,25 +815,28 @@ def route(frame, it, t, end, C, W, H, Ht):
 
 
 # ---------- 一个镜头 ----------
+SHUT = .55                                                                   # 快门开一半多一点：快的时候才会糊得顺
+
+
 class Shot:
-    def __init__(s, plan, k):
+    def __init__(s, plan, k, bare=False):
         s.p, s.k, s.d = plan, k, plan["shots"][k]
         s.W, s.H = plan.get("size", [1080, 1920])
         s.fps, s.n = plan["fps"], s.d["_n"]
         s.sec = s.n / s.fps
         s.rd = Reader(s.d, plan["_base"], s.W, s.H)
-        s.kind, s.lo = s.d.get("ramp", "flat"), s.d.get("lo", .2)
-        s.span, s.tm = float(s.d.get("span", s.sec)), None
+        s.pos, s.prog = times(plan, k)
         if "map" in s.d:
             s.rd.start = float(s.d.get("in", max(0, s.d["map"][0][1] - .08)))
-            s.tm = np.maximum((follow(s.d["map"], s.n, s.fps) - s.rd.start), 0) * s.rd.fps
-            s.span = float(s.tm[-1]) / s.rd.fps
-        s.nxt = plan["shots"][k + 1].get("cut", "cut") if k + 1 < len(plan["shots"]) else "cut"
-        s.cut = s.d.get("cut", "cut") if k else "cut"
-        s.items = [q for it in s.d.get("text", []) for q in (LAYOUT[it["type"]](it, s.W, s.H) if it.get("type") in LAYOUT else [it])]
+        q = own(plan, s.d)
+        s.m = q[0][int(round(s.rd.start * q[1])):] if q and s.pos is not None else None
+        s.acc = None
+        s.come, s.leave = joint(plan, k), joint(plan, k + 1)
+        s.items = [] if bare else [{**q, "_off": it["_off"]} if "_off" in it else q for it in s.d.get("text", []) for q in (LAYOUT[it["type"]](it, s.W, s.H) if it.get("type") in LAYOUT else [it])]
         s.mats = s.planes = None
+        s.drift = float(s.d.get("drift", 0 if "cam" in s.d or s.d.get("_lips") or s.rd.kind == "grow" else s._drift()))
         if s.rd.kind == "vid":
-            s.count = max(1, math.ceil(s.span * s.rd.fps) + 2)
+            s.count = max(1, math.ceil(float(np.max(s.pos))) + 2)
             if any(q.get("behind") or q.get("follow") or any(w.get("behind") for w in q.get("words", [])) for q in s.items) and s.d.get("person", True):
                 s.mats = mattes(s.rd.path, s.rd.start, s.count, plan["_cache"])
         else:
@@ -619,6 +844,50 @@ class Shot:
         for q in s.items:
             if (q.get("type") == "plane" or q.get("track")) and s.rd.kind == "vid" and q.get("track", True):
                 q["_H"] = s._track(q)
+
+    def _drift(s):
+        """中间那一段画面每秒走多少？太慢就补一点点往前推，不会像照片一样停死。"""
+        if s.m is None or not len(s.m):
+            return .035
+        a, b = s.n * 2 // 5, max(s.n * 2 // 5 + 1, s.n * 3 // 5)
+        rate = (s.pos[b] - s.pos[a]) / (b - a)                       # 每一格走素材几格
+        i = min(int(s.pos[a]), len(s.m) - 1)
+        v = float(np.median(mo.speed(s.m[i:max(i + 1, int(s.pos[b]))]))) * rate * s.fps / s.rd.fps
+        return min(.035, max(0., .10 - v))
+
+    def _path(s, x):
+        """素材第 x 格的时候，画面已经被带到哪里（3×3，从第 0 格算起）。"""
+        if s.acc is None:
+            s.acc = [np.eye(3)]
+            for v in s.m[:s.count + 2]:
+                s.acc.append(fx.sim(v / s.rd.fps, s.W, s.H) @ s.acc[-1])
+        i = min(max(int(x), 0), len(s.acc) - 2)
+        return fx._part(s.acc[i + 1] @ np.linalg.inv(s.acc[i]), min(1., max(0., x - i))) @ s.acc[i]
+
+    def carried(s, q, t):
+        """字跟着画面走。stick = true：一直粘在画面上；没写的话，只有最后加速冲出去那 0.34 秒跟着被甩走。"""
+        if s.m is None or len(s.m) < 3 or q.get("pin") or "_H" in q or q.get("follow"):
+            return None
+        J, st = np.arange(s.n + 1), q.get("stick")
+        if st == "next":                                              # 这个镜头里站着不动，到了下一个镜头才粘在画面上
+            st = "_off" in q
+        if st or ("_off" in q and s.d.get("ramp") == "fly"):           # 上一个镜头留下来的字：镜头一起飞就粘在画面上，跟着被甩走
+            f = 1. if st is True or not st else float(st)
+            j0 = (q.get("at", 0) - q.get("_off", 0) + (0. if q.get("in") == "cut" else .15)) * s.fps
+        elif is_go(s.leave[0]) or s.d.get("ramp") in ("sf", "u"):     # fly 的结尾是落地，字站稳不动
+            j0, f = s.n - .34 * s.fps, 1.
+            if t * s.fps <= j0:
+                return None
+        else:
+            return None
+        at = lambda j: s._path(float(np.interp(min(j, s.n), J, s.pos)))
+        A = np.linalg.inv(at(min(max(j0, 0), s.n)))
+        one = lambda j: (lambda R: R if f == 1 else fx._part(R, f))(at(j) @ A)
+        a, b = one(t * s.fps), one(t * s.fps + SHUT)
+        c = np.array([[[q.get("x", .5) * s.W, q.get("y", .5) * s.H]]], np.float64)
+        far = float(np.linalg.norm(cv.perspectiveTransform(c, a) - cv.perspectiveTransform(c, b))) + abs(a[0, 0] - b[0, 0]) * s.W * .3
+        n = min(14, math.ceil(far / 6))
+        return [a] if n < 2 else [one(t * s.fps + SHUT * k / n) for k in range(n + 1)]
 
     def _track(s, q):
         reg = q.get("region") or q["quad"]
@@ -633,44 +902,94 @@ class Shot:
         np.save(f, h)
         return h
 
-    def cam(s, e):
+    def cam(s, j):
+        """后期自己加的镜头：cam 写的、讲到重点推近（punch）、跟着鼓点顶一下（bump）、慢慢往前（drift）。"""
+        t, e = j / s.fps, float(np.interp(j, np.arange(s.n + 1), s.prog))
         c = s.d.get("cam") or {}
         g = lambda k, d: np.interp(e, np.linspace(0, 1, len(c[k])), c[k]) if k in c else d
         z, x, y, r = g("z", 1.), g("x", 0.) * s.W, g("y", 0.) * s.H, math.radians(g("r", 0.))
-        if z == 1 and not x and not y and not r:
+        z *= math.exp(s.drift * t / fx.K)
+        if s.d.get("punch"):
+            z *= fx.snap(t, s.d["punch"])
+        if s.d.get("bump"):
+            z *= math.exp(sum(fx.beat_bump(t - b) for b in s.d["_bump"]) / fx.K)
+        if abs(z - 1) < 1e-5 and not x and not y and not r:
             return None
-        cx, cy = c.get("at", [.5, .5])
+        cx, cy = c.get("at", s.d.get("punch_at", [.5, .42] if s.d.get("_lips") else [.5, .5]))
         cx, cy = cx * s.W, cy * s.H
         return T2(cx + x, cy + y) @ np.array([[z * math.cos(r), -z * math.sin(r), 0], [z * math.sin(r), z * math.cos(r), 0], [0, 0, 1]]) @ T2(-cx, -cy)
 
-    def base(s, j):
-        e0, e1 = ramp(j / s.n, s.kind, s.lo), ramp((j + .7) / s.n, s.kind, s.lo)
-        idx = [0]
-        if s.tm is not None:
-            im, idx = s.rd.frames(s.tm[j], s.tm[j] + .7 * (s.tm[j + 1] - s.tm[j]))
-        elif s.rd.kind == "vid":
-            im, idx = s.rd.frames(e0 * s.span * s.rd.fps, e1 * s.span * s.rd.fps)
+    def base(s, j, shut=SHUT):
+        idx = 0.
+        if s.rd.kind == "vid":
+            a, b = np.interp([j, min(j + 1, s.n)], np.arange(s.n + 1), s.pos)
+            b = a + shut * (b - a)
+            i = min(int(a), len(s.m) - 1)
+            im, idx = s.rd.at(a, b, float(mo.speed(s.m[i:max(i + 1, math.ceil(b))]).max()) / s.rd.fps)
         elif s.rd.kind == "grow":
             im = s.rd.grow(j / s.fps)
         else:
             im = s.rd.im.copy()
-        C, C1 = s.cam(e0), s.cam(e1)
+        C, C1 = s.cam(j), s.cam(j + shut)
         person = None
         if s.mats:
-            m = [imread(s.mats / f"{i:05d}.png", 0) for i in idx]
+            m = [imread(s.mats / f"{i:05d}.png", 0) for i in {int(idx), math.ceil(idx)}]
             m = [x for x in m if x is not None]
             person = cover(np.mean(m, 0).astype(np.float32), s.W, s.H, s.d.get("crop")) / 255 if m else np.zeros((s.H, s.W), np.float32)
-        if C is not None:
+        if C is not None or C1 is not None:
+            C, C1 = np.eye(3) if C is None else C, np.eye(3) if C1 is None else C1
             q = np.array([[[0, 0]], [[s.W, s.H]]], np.float64)
             fast = np.abs(cv.perspectiveTransform(q, C) - cv.perspectiveTransform(q, C1)).max()
-            kw = dict(flags=cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT_101)
-            if fast > 7:
-                im = np.rint(sum(cv.warpPerspective(im, C + (C1 - C) * k / 5, (s.W, s.H), **kw).astype(np.float32) for k in range(6)) / 6).astype(np.uint8)
+            if fast > 5:
+                n = min(10, math.ceil(fast / 5))
+                im = np.rint(sum(cv.warpPerspective(im, C + (C1 - C) * k / n, (s.W, s.H), **fx.MIRROR).astype(np.float32) for k in range(n + 1)) / (n + 1)).astype(np.uint8)
             else:
-                im = cv.warpPerspective(im, C, (s.W, s.H), **kw)
+                im = cv.warpPerspective(im, C, (s.W, s.H), **{**fx.MIRROR, "flags": cv.INTER_CUBIC})
             if person is not None:
                 person = cv.warpPerspective(person, C, (s.W, s.H), flags=cv.INTER_LINEAR)
-        return im, person, C if C is not None else np.eye(3), idx[len(idx) // 2]
+        im = s.seam(im, j)
+        return im, person, C if C is not None else np.eye(3), idx
+
+    def seam(s, im, j):
+        """看不见的接（cut = join）：两支素材在接的那一格是同一个画面，差一点点位置和颜色，慢慢对过去。飞过去的那支负责对。"""
+        fly = s.d.get("ramp") == "fly"
+        for side, kind, k in (("in", s.come[0], s.k - 1), ("out", s.leave[0], s.k + 1)):
+            if kind != "join" or not (fly if side == "out" else s.p["shots"][k].get("ramp") != "fly"):      # 两边只有一边去对，不然会对过头
+                continue
+            far, top = (j if side == "in" else s.n - j) / s.fps, s.d.get("peak", .46)
+            most = s.n / s.fps * (top if side == "in" else 1 - top)       # 最快的那一格以前要松开完
+            if far > max(.36, most):
+                continue
+            if side not in s.__dict__.setdefault("_seam", {}):
+                q = Shot(s.p, k, bare=True)
+                q.come = q.leave = ("cut",) + q.come[1:]
+                him = [q.base(x, 0)[0] for x in ((q.n - 3, q.n) if side == "in" else (0, 3))]
+                q.rd.close()
+                me = Shot(s.p, s.k, bare=True)
+                me.come = me.leave = ("cut",) + me.come[1:]
+                mine = [me.base(x, 0)[0] for x in ((0, 1) if side == "in" else (s.n - 1, s.n))]        # 飞的那支一格比一格快，只看紧贴着接点那一格
+                me.rd.close()
+                go = [mo.step(*(cv.cvtColor(cv.resize(x, (270, round(270 * s.H / s.W)), interpolation=cv.INTER_AREA), cv.COLOR_BGR2GRAY) for x in f)) for f in (him, mine)]
+                V = np.array(go[0][:4]) / 3 - np.array(go[1][:4]) if min(go[0][5], go[1][5]) > .12 else np.zeros(4)
+                V *= min(1., .4 / s.fps / max(1e-9, np.linalg.norm(V)))     # 隔壁镜头还在走的那一份，带过来慢慢放掉：不会一接上去就停住，或一格之内转弯
+                him, mine = (him[1], mine[0]) if side == "in" else (him[0], mine[1])
+                s._seam[side] = (him, *line_up(mine, him), V)
+            him, H, gain, D, V = s._seam[side]
+            c = np.float64([[[0, 0], [s.W, 0], [s.W, s.H], [0, s.H]]])
+            big = float(np.abs(cv.perspectiveTransform(c, H) - c).max()) / s.W
+            w = 1 - smooth(far / min(max(.36, big * 6), max(.36, most)))     # 差得越多松得越慢，藏在加速里面，不会觉得镜头倒退一下
+            x, hold = far * s.fps, min(.45, max(.36, most)) * s.fps
+            V = V * x * max(0., 1 - x / hold) ** 2 * (1 if side == "in" else -1)
+            im = cv.warpPerspective(im, fx.sim(V, s.W, s.H) @ (np.eye(3) + (H - np.eye(3)) * w), (s.W, s.H), **fx.MIRROR)
+            if D is not None:                                        # 一点一点推的那一份退得快：镜头走开以后还在推，直的东西会弯
+                im = nudge(im, D * (1 - smooth(far / .2)))
+            im = np.clip(im * (1 + (gain - 1) * w), 0, 255).astype(np.uint8)
+            a = max(0., .6 - far * s.fps * .2)
+            if a > 0:                                                # 旧的那一格叠过去两三格；它也要跟着镜头一起动，不然会看到两个影子
+                E, left = field(im, him)
+                if left < .8 or far * s.fps < .5:
+                    im = cv.addWeighted(im, 1 - a, nudge(him, E) if left < 1 else him, a, 0)
+        return im
 
     def picture(s, j):
         """第 j 格还没有放字的样子（已经调色、压暗），再加抠人、镜头、素材第几格。"""
@@ -686,6 +1005,7 @@ class Shot:
             im = (im * (1 - dk)).astype(np.uint8)
         if s.d.get("shade"):                                         # [上边, 下边, 多暗]：字后面压一条柔的暗带，不用框
             a, b, v = s.d["shade"]
+            v = float(np.interp(t, [q for q, _ in v], [q for _, q in v])) if isinstance(v, list) else v       # 写成 [[秒, 多暗], …] 就会慢慢变
             y = np.arange(s.H, dtype=np.float32) / s.H
             v = v * np.clip((y - a) / .06 + .5, 0, 1) * np.clip((b - y) / .10 + .5, 0, 1)
             im = np.rint(im * (1 - cv.GaussianBlur(v[:, None], (0, 0), s.H * .015).reshape(-1, 1, 1))).astype(np.uint8)
@@ -696,16 +1016,32 @@ class Shot:
         if raw:
             return im
         t = j / s.fps
-        keep = pt.sky(im) if any(q.get("hide") and life(q, t, s.sec) for q in s.items) else None
+        keep = pt.sky(im) if any(q.get("hide") and life(q, t + q.get("_off", 0), s.sec + q.get("_off", 0)) for q in s.items) else None
         hd = head(person) if person is not None and any(q.get("follow") for q in s.items) else None
         for q in s.items:
             s.write(im, q, t, C, idx, hd, person, keep)
         return im
 
     def write(s, im, q, t, C, idx, hd=None, person=None, keep=None):
-        s._item(im, q, t, s.sec, C, q["_H"][min(idx, len(q["_H"]) - 1)] if "_H" in q else np.eye(3), hd, person, keep, s.rd.start + idx / s.rd.fps if s.rd.kind == "vid" else t)
+        G = np.eye(3)
+        if "_H" in q:                                                # 素材走到小数格，面也算到小数格
+            h, i = q["_H"], min(int(idx), len(q["_H"]) - 1)
+            G = h[i] + (h[min(i + 1, len(h) - 1)] - h[i]) * (idx - int(idx))
+        off = q.get("_off", 0)                                      # 从前一个镜头带过来的字：时间接着算
+        moves = None if q.get("type") in ("plane", "route") else s.carried(q, t)
+        src, t = s.rd.start + idx / s.rd.fps if s.rd.kind == "vid" else t, t + off
+        ty, a, b = q.get("type"), t - q.get("at", 0), q.get("to", s.sec + off) - t
+        tear = q.get("in") == "glitch" and 0 <= a < .17 or q.get("out") == "glitch" and 0 < b < .12
+        old = im.copy() if tear else None
+        s._item(im, q, t, s.sec + off, C, G, hd, person, keep, src, moves)
+        if tear:                                                     # 只撕字，不撕画面
+            pw = 1 - a / .17 if 0 <= a < .17 else 1 - b / .12
+            d = im.astype(np.int16) - old
+            k = round(t * 90) + int(q.get("y", .5) * 997)
+            e = fx.slices(np.clip(d + 128, 0, 255).astype(np.uint8), .8 * pw + .15, k, 12).astype(np.int16) - 128
+            im[:] = np.clip(old + e * (1 if k % 4 else .4), 0, 255).astype(np.uint8)
 
-    def _item(s, im, q, t, end, C, Ht, hd=None, person=None, keep=None, src=0.):
+    def _item(s, im, q, t, end, C, Ht, hd=None, person=None, keep=None, src=0., moves=None):
         ty = q.get("type")
         if q.get("pin"):                                             # 钉在一样会动的东西上：pin = [[素材第几秒, x, y], …]
             K = np.asarray(q["pin"], np.float64)
@@ -730,7 +1066,7 @@ class Shot:
         elif ty == "route":
             route(im, q, t, end, C, s.W, s.H, Ht)
         else:
-            put(im, q, t, end, s._flat(q, hd, C @ Ht if q.get("track") else None), s.W, s.H, person, keep, s.fps)
+            put(im, q, t, end, s._flat(q, hd, C @ Ht if q.get("track") else None), s.W, s.H, person, keep, s.fps, moves)
 
     def _flat(s, q, hd, G=None):
         ox = oy = 0.
@@ -745,26 +1081,68 @@ class Shot:
             ox, oy = ox + b[0] - a[0, 0, 0], oy + b[1] - a[0, 0, 1]
         return lambda o, sc, dx, dy, sl: place(o, q.get("x", .5) * s.W + ox + dx + sl * s.W, q.get("y", .5) * s.H + oy + dy, anchor=q.get("anchor", "c"), scale=sc, rot=q.get("rot", 0))
 
+    def beside(s, step):
+        """隔壁镜头挨着刀口的那一格（带字）：甩镜的时候两张并排。"""
+        if step not in s.__dict__.setdefault("_side", {}):
+            q = Shot(s.p, s.k + step)
+            q.come = q.leave = ("cut",) + q.come[1:]
+            s._side[step] = q.frame(q.n - 1 if step < 0 else 0)
+            q.rd.close()
+        return s._side[step]
+
     def out(s, j):
         im = s.frame(j)
-        a, b = strength(s.cut, j, s.n, s.fps), strength_out(s.nxt, j, s.n)
-        if a and s.cut == "wipe":                                    # 直边扫过：左边还是上一个镜头的最后一格
+        t, left, one = j / s.fps, (s.n - j) / s.fps, 1 / s.fps
+        if s.d.get("inset"):                                         # 小画框：外面是上一个大画面，糊掉压暗
+            if not hasattr(s, "_back"):
+                k = s.k - 1
+                while k > 0 and s.p["shots"][k].get("inset"):
+                    k -= 1
+                q = Shot(s.p, max(k, 0), bare=True)
+                s._back = q.picture(max(0, q.n - 4))[0]
+                q.rd.close()
+            im = fx.frame_in(im, float(s.d["inset"]), s._back)
+        kind, way, _, amp, _, at = s.come
+        if kind == "wipe" and t < .24:                               # 直边扫过：左边还是上一个镜头的最后一格
             if not hasattr(s, "_prev"):
                 q = Shot(s.p, s.k - 1)
-                q.nxt = "cut"
+                q.leave = ("cut",) + q.leave[1:]
                 s._prev = q.out(q.n - 1)
                 q.rd.close()
-            x = round(s.W * (a[0] ** .5))
+            x = round(s.W * (1 - out3(t / .24)))
             im[:, :x] = s._prev[:, :x]
-        elif a:
-            im = transition(im, s.cut, *a, "in", s.d.get("cut_at", (.5, .5)))
-        if b:
-            im = transition(im, s.nxt, *b, "out", s.d.get("out_at", (.5, .5)))
-        t = s.d["_t"] + j / s.fps
+        if is_go(kind):
+            tall = s.H / s.W if way[3] else 1.
+            if kind.startswith("whip"):
+                a, b = fx.swing("in", t, tall), fx.swing("in", t + one, tall)
+                if a > .002:
+                    im = fx.strip(im, s.beside(-1), way, "in", a, b, SHUT)
+            elif fx.far("in", t, max(amp, .1)) > .003:
+                im = fx.through(im, s.beside(-1) if t < .3 else None, way, "in", t, one, (s.come[2], amp), (s.come[4], at), SHUT)
+        if s.d.get("_was") == "bulge":
+            im = fx.lens(im, math.exp(-t / .09))
+        kind, way, amp, _, at, _ = s.leave
+        if is_go(kind):
+            tall = s.H / s.W if way[3] else 1.
+            if kind.startswith("whip"):
+                a, b = fx.swing("out", left, tall), fx.swing("out", max(0., left - one), tall)
+                if b > .002:
+                    im = fx.strip(im, s.beside(1), way, "out", a, b, SHUT)
+            elif fx.far("out", max(0., left - one), amp) > .003:
+                im = fx.through(im, s.beside(1) if left < (3 * one if way[0] >= 0 else .3) else None, way, "out", left, one, (amp, s.leave[3]), (at, s.leave[5]), SHUT)
+        if kind == "slam" and left < .32:
+            im = fx.move(im, (fx.slam_out(left), 0, 0, 0), (fx.slam_out(max(0., left - one)), 0, 0, 0), at, .8)
+        li = s.d.get("light", "white" if s.come[0] == "flash" else None)      # 进来的时候过亮，0.3 秒暗回正常
+        if li:
+            im = fx.bright(im, float(s.d.get("light_power", 1.)) * math.exp(-t / s.d.get("light_sec", .09)), li)
+        g = s.d["_t"] + t
+        for h in s.p["_hits"]:
+            if -1e-6 <= g - h["t"] < .56:
+                im = fx.hit(im, g - h["t"], s.fps, h.get("power", 1.), h.get("glitch", 1.), h.get("light", 1.), int(h["t"] * 100))
         for q in s.p.get("_over", []):
-            if q["_a"] <= t < q["_b"]:
+            if q["_a"] <= g < q["_b"]:
                 for w in q["_items"]:
-                    s._item(im, w, t - q["_a"], q["_b"] - q["_a"], np.eye(3), np.eye(3))
+                    s._item(im, w, g - q["_a"], q["_b"] - q["_a"], np.eye(3), np.eye(3))
         note = s.d.get("note", s.p.get("note") if s.d.get("ai") else None)
         if note:
             w = _word(note, "round", 400, False, 0., None, .0098 * s.H, None, .92, False)
@@ -779,28 +1157,58 @@ LUT = np.clip(255 * (np.linspace(0, 1, 256) + .045 * np.sin(2 * np.pi * (np.lins
 
 def grade(im):
     """轻轻加一点对比和颜色，让不同来源的素材靠近。"""
-    im = LUT[im]
-    g = cv.cvtColor(im, cv.COLOR_BGR2GRAY)[..., None].astype(np.float32)
-    return np.clip(g + (im - g) * 1.07, 0, 255).astype(np.uint8)
+    im = cv.LUT(im, LUT)
+    return cv.addWeighted(im, 1.07, cv.cvtColor(cv.cvtColor(im, cv.COLOR_BGR2GRAY), cv.COLOR_GRAY2BGR), -.07, 0)
 
 
 # ---------- 整支 ----------
 def load(path):
     path = pathlib.Path(path).resolve()
     p = json.loads(path.read_text(encoding="utf-8"))
+    if os.environ.get("FILM_DRAFT"):                                 # 小样：一半大小，只看顺不顺
+        p["size"] = [round(v / 4) * 2 for v in p.get("size", [1080, 1920])]
     p["_base"] = (path.parent / p.get("base", ".")).resolve()
     global BASE
     BASE = p["_base"]
     p["_cache"] = path.parent / ".cache"
     p["_cache"].mkdir(exist_ok=True)
-    p.setdefault("fps", 25)
-    beat = 60 / p.get("bpm", 125)
+    p.setdefault("fps", 30)
+    p.setdefault("note", "效果示意  Artist's impression")               # 生成的画面一定有标注，忘了写也有
+    beat = p["_beat"] = 60 / p.get("bpm", 125)
     t = 0
-    for s in p["shots"]:
+    lips = {(v["at"][0], v["src"]) for v in p.get("sound", {}).get("voice", []) if isinstance(v.get("at"), list)}
+
+    def on(q):                                                          # on = 第几拍落地：字要早一点点开始，落地那一刻才会在拍子上
+        if isinstance(q, dict):
+            if "on" in q:
+                q["at"] = max(0., q.pop("on") * beat - {"wipe": .12, "type": 0., "cut": 0., "slam": .09, "smear": .10, "glitch": .02}.get(q.get("in", "pop"), .06))
+            for v in q.values():
+                on(v)
+        elif isinstance(q, list):
+            for v in q:
+                on(v)
+    on([s.get("text", []) for s in p["shots"]] + [p.get("over", [])])
+    p["_hits"] = []
+    for i, s in enumerate(p["shots"]):
+        if s.get("cut", "cut") not in CUTS:
+            raise SystemExit(f"第 {i + 1} 个镜头的 cut「{s['cut']}」没有这种接法。可以用：{'、'.join(CUTS)}")
+        s["_was"], s["_lips"] = s.get("cut"), (s.get("id", str(i)), s.get("src")) in lips
         sec = s["sec"] if "sec" in s else s["beats"] * beat
         a = round(t * p["fps"])
         t += sec
         s["_n"], s["_t"] = max(1, round(t * p["fps"]) - a), a / p["fps"]
+        h = s.get("hit", {"power": .85} if fx.name_of(s.get("cut", "cut")) == "slam" else None)
+        for q in h if isinstance(h, list) else [h] if h else []:
+            q = {} if q is True else {"power": float(q)} if isinstance(q, (int, float)) else dict(q)
+            p["_hits"].append({**q, "t": s["_t"] + (q["on"] * beat if "on" in q else q.get("at", 0))})
+        if s.get("bump"):
+            s["_bump"] = [k * beat for k in range(int(sec / beat + .01))] if s["bump"] is True else [k * beat for k in s["bump"]]
+            if s.get("cut") == "join":                                 # 看不见的接点那一下不顶，不然像镜头抖了一下
+                s["_bump"] = [x for x in s["_bump"] if x > .1]
+    for a, b in zip(p["shots"], p["shots"][1:]):                        # to 写得比镜头长、后面又是看不见的接：字接着留在下一个镜头
+        if fx.name_of(b.get("cut", "cut")) == "join":
+            sec = a["_n"] / p["fps"]
+            b["text"] = [{**q, "_off": q.get("_off", 0) + sec} for q in a.get("text", []) if float(q.get("to", 0)) - q.get("_off", 0) > sec + .01] + b.get("text", [])
     p["_total"] = round(t * p["fps"])
     ids = {s.get("id", str(i)): s for i, s in enumerate(p["shots"])}
     p["_ids"] = ids
@@ -815,6 +1223,17 @@ def load(path):
     return p
 
 
+def missing(p):
+    """剪辑单里写了、可是文件夹里没有的档案，一次过讲完。"""
+    snd, out = p.get("sound", {}), []
+    for who, src in [(f"镜头「{s.get('id', i)}」", x) for i, s in enumerate(p["shots"]) for x in ([s["src"]] if s.get("src") else [g[0] for g in s.get("grow", [])])] \
+            + [("声音", v["src"]) for v in snd.get("voice", [])] + ([("音乐", snd["music"]["src"])] if snd.get("music") else []) + [("音效", v["src"]) for v in snd.get("sfx", []) if "src" in v]:
+        line = f"{who}要的 {src}"
+        if not (p["_base"] / src).exists() and line not in out:
+            out.append(line)
+    return out
+
+
 def when(p, at):
     """[镜头, 秒] → 全片第几秒；写数字就是全片的秒数。"""
     return p["_ids"][at[0]]["_t"] + at[1] if isinstance(at, list) else float(at)
@@ -825,7 +1244,7 @@ def _segment(a):
     cv.setNumThreads(2)
     p = load(path)
     s, tmp = Shot(p, k), out[:-4] + ".part.mp4"                     # 渲完才改名，中途停掉不会留下半截的
-    ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{s.W}x{s.H}", "-r", str(p["fps"]), "-i", "-", "-an", "-vf", TO709, *X264, "-g", "25", "-movflags", "+faststart", tmp], stdin=subprocess.PIPE)
+    ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{s.W}x{s.H}", "-r", str(p["fps"]), "-i", "-", "-an", "-vf", TO709, *X264, "-g", str(round(p["fps"])), "-movflags", "+faststart", tmp], stdin=subprocess.PIPE)
     for j in range(s.n):
         ff.stdin.write(s.out(j).tobytes())
     ff.stdin.close()
@@ -841,10 +1260,12 @@ def seg_key(p, k):
     clean = lambda d: {a: b for a, b in d.items() if not a.startswith("_")}
     s, S = p["shots"][k], p["shots"]
     a, b = s["_t"], s["_t"] + s["_n"] / p["fps"]
-    near = [clean(s), s["_n"], S[k + 1].get("cut") if k + 1 < len(S) else None, clean(S[k - 1]) if s.get("cut") == "wipe" and k else None]
+    wide = any(str(q.get("cut", "")).startswith(("wipe", "whip", "go")) for q in S[k:k + 2])                                # 这几种接法会看到隔壁镜头的字
+    side = lambda i: {**{x: y for x, y in clean(S[i]).items() if x != "text" or wide}, "n": S[i]["_n"]} if 0 <= i < len(S) else None       # 接点要看前后两个镜头自己怎么走
+    near = [clean(s), s["_n"], s["_lips"], side(k - 1), side(k + 1), [round(h["t"] - a, 3) for h in p["_hits"] if a - .6 < h["t"] < b]]
     over = [[round(q["_a"] - a, 3), round(q["_b"] - a, 3), q["_items"]] for q in p["_over"] if q["_a"] < b and q["_b"] > a]
     text = json.dumps([near, over, p["fps"], p.get("size"), p.get("note"), p.get("note_y"), bool(k)], ensure_ascii=False, sort_keys=True, default=str)
-    used = [p["_base"] / f for f in sorted(set(re.findall(r'"([^"]+\.(?:jpg|jpeg|png|webp|mp4|mov|m4v))"', text, re.I)))] + [HERE / "film.py", HERE / "property_type.py"]
+    used = [p["_base"] / f for f in sorted(set(re.findall(r'"([^"]+\.(?:jpg|jpeg|png|webp|mp4|mov|m4v))"', text, re.I)))] + [HERE / n for n in ("film.py", "property_type.py", "effects.py", "motion.py")]
     return hashlib.md5((text + "".join(f"{f.name}{f.stat().st_size}{f.stat().st_mtime_ns}" for f in used if f.exists())).encode()).hexdigest()[:14]
 
 
@@ -863,7 +1284,7 @@ def workers():
         gb = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2 ** 30
     except (AttributeError, ValueError, OSError):
         gb = 8
-    return max(2, min(8, (os.cpu_count() or 4) - 2, round(gb / 1.9)))
+    return max(2, min(8, (os.cpu_count() or 4) - 2, round(gb / 2.6)))
 
 
 def main():
@@ -875,11 +1296,22 @@ def main():
     ap.add_argument("--grid", nargs="+", metavar=("镜头 秒 …", "图"), help="可以一次给几组「镜头 秒」，最后是图")
     ap.add_argument("--only", nargs="+", help="这几个镜头一定重渲（平常不用写：改过的会自己重渲）")
     ap.add_argument("--no-music", action="store_true", help="多出一版没有音乐、只有人声和音效的")
+    ap.add_argument("--draft", action="store_true", help="先渲一半大小的小样，看运镜顺不顺、字对不对，快四倍；定了才渲全尺寸")
     ap.add_argument("--jobs", type=int, default=workers(), help="一次渲几个镜头（预设照电脑的记忆体算）")
     a = ap.parse_args()
+    if a.draft:
+        os.environ["FILM_DRAFT"] = "1"
+    if not pathlib.Path(a.plan).exists():
+        ap.error(f"找不到这份剪辑单：{a.plan}")
     p = load(a.plan)
+    if lost := missing(p):
+        print(f"{'✗' if a.out or a.sheet else '△'} 找不到 {len(lost)} 个档案（从这里开始找：{p['_base']}）：\n  " + "\n  ".join(lost))
+        if a.out or a.sheet:
+            sys.exit(1)
     if a.grid:
         ids, ims = [s.get("id", str(i)) for i, s in enumerate(p["shots"])], []
+        if bad := [x for x in a.grid[0:-1:2] if x not in ids]:
+            ap.error(f"没有「{bad[0]}」这个镜头。有：{'、'.join(ids)}")
         q = {**p, "_over": [], "shots": [dict(x, text=[]) for x in p["shots"]]}
         for name, sec in zip(a.grid[0:-1:2], a.grid[1:-1:2]):
             s = Shot(q, ids.index(name))
@@ -930,7 +1362,7 @@ def main():
         return
     if not a.out:
         ap.error("要给 --out、--still、--sheet 或 --grid")
-    seg = p["_cache"] / "seg"
+    seg = p["_cache"] / ("seg-draft" if a.draft else "seg")
     seg.mkdir(exist_ok=True)
     name = [f"{seg_key(p, k)}.mp4" for k in range(len(p["shots"]))]
     todo = [(a.plan, k, str(seg / name[k])) for k, s in enumerate(p["shots"]) if s.get("id", str(k)) in (a.only or []) or not (seg / name[k]).exists()]

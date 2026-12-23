@@ -1,6 +1,6 @@
 ---
 name: real-estate-edit
-description: 从 property agent 给的照片、效果图、brochure，做出一支竖屏楼盘片：开场大字、空地起楼、hype、位置、进屋、设施、叫人留言，一路做到成片。缺的画面用 studio 生成：房间照片变成有运镜的影片，效果图变成整段施工过程，从外墙钻进客厅。也拆解参考片、规划拍摄、剪走拍带看、做 Hero Text（地面大字、楼梯字、人后字、会跑的数字、资料卡、地图路线）、FPV 快速转场、Speed Ramp 和彩色 Negative Hero Text。用户说「楼盘片」「房产带看」「帮我做这个盘」「agent 给了素材」「照片变影片」「起楼」「施工过程」「还没建好」「hero text」「运镜」「property video」「property tour」「new launch」「照这条楼盘片做」，或丢来示范单位照片、效果图、brochure 时用。新盘、二手、排屋、公寓、商铺都可以。
+description: 从 property agent 给的照片、效果图、brochure，做出一支竖屏楼盘片：开场大字、空地起楼、hype、位置、进屋、设施、叫人留言，一路做到成片。运镜像一支镜头飞到尾，画面、转场、大字、旁白全部踩在鼓上，重击带 shake 和 glitch。缺的画面用 studio 生成，而且照着要剪的运镜去生成：站和站之间飞过去、门外走进房间、楼一路长镜头跟着升、从外墙钻进客厅。也拆解参考片、规划拍摄、剪走拍带看、做 Hero Text（地面大字、人后字、会跑的数字、资料卡、地图路线）、Speed Ramp 和彩色 Negative Hero Text。用户说「楼盘片」「房产带看」「帮我做这个盘」「agent 给了素材」「照片变影片」「起楼」「还没建好」「hero text」「运镜」「不够顺」「卡点」「转场」「hype」「shake」「property video」「property tour」「new launch」「照这条楼盘片做」，或丢来示范单位照片、效果图、brochure 时用。新盘、二手、排屋、公寓、商铺都可以。
 ---
 
 # 房产片
@@ -17,8 +17,9 @@ description: 从 property agent 给的照片、效果图、brochure，做出一�
 | 已经拍了走拍、航拍 | 先排段落：[次序](references/order.md)，再剪：[plan.json](references/film-plan.md)。要彩色反相大字和甩镜接航拍，看 [V2](references/v2.md) |
 | 还没拍，要拍摄表 | [运镜](references/camera-moves.md) 有可以直接传给 agent 的拍法，[全片拍摄](references/full-tour.md) 有 60 秒拍摄示例 |
 | 给了参考片要拆 | 先看原片，再写每段的次序、运镜、字放哪里多大。对照 [参考片索引](references/reels.md)，要逐镜头条用 `../video-reverse/scripts/analyze_video.py` |
-| 只改字 | [18 种版式](references/hero-layouts.md)。反相混合和 HTML 工程看 [标题与合成](references/titles.md) |
-| 只改转场 | [运镜](references/camera-moves.md) 的「接镜头」，逐格对切点看 [切点](references/cuts.md) |
+| 只改字 | [20 种版式](references/hero-layouts.md)。反相混合和 HTML 工程看 [标题与合成](references/titles.md) |
+| 运镜不顺、一顿一顿 | [运镜](references/camera-moves.md)。先用 `motion.py` 量素材，多数是素材走得不够远，不是剪得不好 |
+| 要卡点、hype、shake 带 glitch、改转场 | [卡点和重击](references/cuts.md) |
 | 只要补画面 | [studio 生成](references/studio-broll.md) |
 | 不可以讲项目名、楼的样子只能像七成 | 照样从头走，看 [studio 生成](references/studio-broll.md) 的「只能像七成」，不可以出现的字写进 `ban` |
 | 要投广告、第一秒就讲价钱 | [次序](references/order.md) 最后一节 |
@@ -27,14 +28,15 @@ description: 从 property agent 给的照片、效果图、brochure，做出一�
 
 ## 一支片的骨架
 
-人讲一句话拦下你 → 空地长成一栋楼 → hype，没有字、鼓全开 → 项目名 → 在哪里 → 人回来讲最重要那一句 → 从外墙钻进屋 → 房间一直换、资料卡不动 → 楼下有什么 → 叫人做一件事 → 片尾。
+人讲一句话拦下你 → 空地长成一栋楼 → 歌整个打下来那一下，项目名砸出来 → hype，鼓全开，一站一个名字 → 在哪里 → 人回来讲最重要那一句 → 从外墙钻进屋 → 房间一直换、资料卡不动 → 楼下有什么 → 叫人做一件事 → 片尾。
 
-秒数、鼓怎么进退、30 / 50 / 75 秒三个长度，看 [次序](references/order.md)。四样不能省：
+秒数、鼓怎么进退、30 / 50 / 60 / 75 秒几个长度，看 [次序](references/order.md)。五样不能省：
 
 1. 第一格就看到人，0.3 秒内讲第一个字。
-2. hype 那一段一个字都不放。用户要整支片都有人讲话的话，一个镜头只放一个名字。
+2. hype 的字跟着鼓：镜头落地、大字砸下来、旁白讲出名字，三样同一刻，一站只有一个名字。不放卖点、不放句子。没有人讲话的快切，可以一个字都不放。
 3. 一组字只有一个词上色，字要贴着画面里的东西：躺在地上、站在天空、躲在人后面、钉在墙上。
 4. 最后一格要有画面，只叫一件事。
+5. 镜头一路在走，落在鼓上。**先想好怎样接，才去拍、去生成**；先有歌，才排镜头。运镜是素材加剪辑，素材走得不够远，剪不回来。
 
 ## 工具
 
@@ -43,13 +45,14 @@ description: 从 property agent 给的照片、效果图、brochure，做出一�
 | [intake.py](scripts/intake.py) | 清点 agent 的文件夹，讲缺什么、怎么补；擦掉鸟瞰图上印的字 |
 | [wide.py](scripts/wide.py) | 发展商的横动画、横拍航拍裁成竖的，框会跟着移 |
 | [studio_property.py](scripts/studio_property.py) | 照片裁头尾、搭画布、试跑、跑、下载；施工过程和配乐也是它 |
-| [beat.py](scripts/beat.py) | 量音乐几拍、第一拍在哪里、哪几小节鼓最重 |
-| [film.py](scripts/film.py) | 照 `plan.json` 出整支片：镜头、快慢、转场、字、声音 |
-| [check_film.py](scripts/check_film.py) | 出片后自己检查：字有没有压脸出画、数字对不对得到资料、不可以出现的名字（Mac 上连招牌、地图里印着的字都会读）、标注、黑格、响度 |
+| [beat.py](scripts/beat.py) | 量音乐几拍、小节线在哪里、哪里停下来、哪里整个打下来；算好歌怎样剪，让鼓刚好在名字那个镜头打下来 |
+| [motion.py](scripts/motion.py) | 量素材里镜头走得够不够远；出片后量每一刀顺不顺、有没有踩到拍子 |
+| [film.py](scripts/film.py) | 照 `plan.json` 出整支片：镜头、快慢、转场、重击、字、声音。`--draft` 先出一半大小的小样 |
+| [check_film.py](scripts/check_film.py) | 出片后自己检查：字有没有压脸、出画、叠到标注，数字对不对得到资料、不可以出现的名字（Mac 上连招牌、地图里印着的字都会读）、标注、黑格、响度 |
 | [frames.py](scripts/frames.py) | 看参考片某个切点前后的原帧：`frames.py 片.mp4 23.13 cut.jpg --each 8` |
 | [property_v2.py](scripts/property_v2.py) | V2 彩色反相大字和转场的逐帧函数，给别的工程接 |
 
-范例：[plan-example.json](assets/plan-example.json)（50 秒整支片）、[job-example.json](assets/job-example.json)（要生成的画面）。复制到素材旁边再改。HTML 工程可以用 [hero.js](assets/hero.js) 和 [六段试排](assets/tour-example.js)。
+范例：[plan-example-fly.json](assets/plan-example-fly.json)（60 秒，一镜到底、全部踩拍）、[plan-example.json](assets/plan-example.json)（50 秒，照片多、切得多）、[job-example-fly.json](assets/job-example-fly.json) 和 [job-example.json](assets/job-example.json)（要生成的画面，配上面那两份）。两份都渲过小样，每一刀都顺。复制到素材旁边再改。HTML 工程可以用 [hero.js](assets/hero.js) 和 [六段试排](assets/tour-example.js)。
 
 需要 ffmpeg，Python 的 `numpy opencv-python-headless pillow`。人后字用 `../video-craft` 的抠人。缺了就在用户的项目里开虚拟环境装，不要装进系统。没有 studio 钥匙，还是可以用现有照片和影片剪。
 
@@ -74,6 +77,7 @@ description: 从 property agent 给的照片、效果图、brochure，做出一�
 
 ## 验收
 
+- `motion.py --film` 每一刀都是 ✓，踩到拍子。
 - `check_film.py` 的 ✗ 是 0。△ 每一条自己看过。它列出来的字和口播念一遍，查错别字。
 - 正常速度静音看一遍。每次看清新空间后，能指出这镜证明了什么。慢放看切点前后：旧字残影、黑边、回弹、重复帧、门柱跳位、窗框弯曲。原素材包含这些问题时说明来源。
 - 生成的画面跟真照片摆在一起比：多了家具、少了窗、层数不对，就换掉。

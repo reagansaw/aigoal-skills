@@ -1,4 +1,87 @@
-# L17 房产带看参考片
+# 参考片索引
+
+只学做法：镜头怎样走、怎样接、字什么时候落地。不搬人家的画面、台词、价钱、项目资料、人。新的放前面。
+
+## 2026-12-23 · 指定的 13 支，学运镜和卡点
+
+全部逐格看完，镜头速度和音乐的鼓都用同一把尺量过（音乐是量波形，没有用耳朵听）。共同的规律写在 [camera-moves.md](camera-moves.md) 和 [cuts.md](cuts.md)，这里记哪一支看哪几秒。
+
+「加速 / 硬切」是全片有几刀冲过去、几刀直接切。「踩拍」是落在鼓上的比例，乱切也有大约 44%。
+
+| 片 | 加速 / 硬切 | 踩拍 | 最值得看的 |
+|---|---|---|---|
+| [DOGukPpEaV8](https://www.instagram.com/reel/DOGukPpEaV8/) | 15 / 18 | | 2.97–4.45 秒一支镜头飞穿整间屋：一边打转一边冲向大门 → 穿门 → 转满一圈 → 从后面的窗出去 → 落在泳池上放平，再跟着鼓轻轻推一下。27.8 秒 hype：四个细节，每个 0.23 秒 |
+| [DMf71iHporD](https://www.instagram.com/reel/DMf71iHporD/) | 14 / 11 | 加速 71%，硬切 **91%** | 踩得最准。hype 是一拍一张、几乎不动的画面；几拍长的飞行，最快那一刻刚好在鼓上 |
+| [DQJ5ZjrAEeA](https://www.instagram.com/reel/DQJ5ZjrAEeA/) | 13 / 10 | 加速 **80%** | 安静 → 爆几下 → 安静 → 往上爬 → 4.84 秒整个打下来，镜头刚好穿过大门。之后每个镜头刚好 4 拍或 8 拍。爆的那几下有一条条叠起来的横条、黑一格、黑白 |
+| [DZdW1CByARQ](https://www.instagram.com/reel/DZdW1CByARQ/) | | | shake 带 glitch 的教学。推近、过亮两格、上下晃越来越小、颜色分开 |
+| [DbR6J9kOHHC](https://www.instagram.com/reel/DbR6J9kOHHC/) | 17 / 17 | 53% | 「冲进来、停一停、冲出去」最标准。17.9–21 秒小画框，漏光一两格 |
+| [DaDc23rRD3A](https://www.instagram.com/reel/DaDc23rRD3A/) | | | 快慢最干净。上下甩；打着转冲进旋转楼梯；人后面的大字 |
+| [DdKxIDTurnX](https://www.instagram.com/reel/DdKxIDTurnX/) | 23 / 20 | 46% | 0.1–3.3 秒：楼一块一块组起来，镜头同时在飞 |
+| [DdFYndfTU-d](https://www.instagram.com/reel/DdFYndfTU-d/) | 18 / 15 | | 7.0 秒拆开的屋子一下合起来；白天黄昏来回翻；27.5–30.8 秒 85% 的小画框，一拍一张 |
+| [DdZ9i73O2GT](https://www.instagram.com/reel/DdZ9i73O2GT/) | 11 / 11 | 加速 78%，硬切 82% | 数字一拍一个；家具一件一件掉下来，每件一拍（13.2 秒）；9.9–11 秒整间屋变透明，看得到里面 |
+| [DY-M1gtuNfc](https://www.instagram.com/reel/DY-M1gtuNfc/) | | 加速 74%，硬切 59% | 晚上扫成白天，0.35 秒；日夜来回闪，每次两三格 |
+| [DVOUVDiERT4](https://www.instagram.com/reel/DVOUVDiERT4/) | | 74% | 讲话和 hype 轮流来：没人讲话的 2–8 秒音乐全开，一开口就退下去。数字 22 跑到 128 |
+| [DaKnrcQxQ_u](https://www.instagram.com/reel/DaKnrcQxQ_u/) | | | 人讲话的片：讲到重点推近半秒，白一格，反色两格 |
+| [DcZonrtuORg](https://www.instagram.com/reel/DcZonrtuORg/) | 8 / 27 | | 横的、慢的豪宅片。贵的感觉来自慢和少，不是每支片都要快 |
+
+## 2026-12-23 · L17 整个主页
+
+主页 55 支全部打开看过，链接一个一个核对过。其中 27 支，把运镜最多的那几秒放慢，一格一格看；其他只看整支的缩图。只看画面，没有听声音；踩拍是量其中四支的音乐波形。数字是当天看到的播放量。
+
+**这一家顺在哪里：** 每一刀都是「冲出去、停一停、冲进来」，镜头前面永远有一样很近的东西擦过，大约四分之一的落地是过亮的，字在落地那一刻已经在那里。踩拍反而没有很严格。
+
+**新盘最常见的开头，4–5 秒讲完：** 空地或工地（多半先描边、涂色）→ 过亮或者打转 → 楼盖好 → 多半再一刀换晚上，名字写在天上。放慢看的 27 支里有 14 支这样走。怎样排看 [order.md](order.md)「开头 5 秒讲完一个新盘」。
+
+**同一个角度换东西：** 白天换晚上、空房换成有家具、一间店面换五种用途。机位锁死，观众一眼看懂差在哪里。
+
+**不是每支都飞。** 主页大约四分之一是一个人对着镜头讲话，几乎没有运镜，靠一句一个大字。
+
+### 放慢看过的
+
+| 片 | 播放 | 最值得看的 |
+|---|---|---|
+| [DaxRn6Nykxi](https://www.instagram.com/reel/DaxRn6Nykxi/) | 21.2 万 | 地皮先亮起蓝框 → 楼的线框一路长，镜头同时在转（7.7–8.5 秒）→ 变成盖好的楼 |
+| [Db2xUCgyc33](https://www.instagram.com/reel/Db2xUCgyc33/) | 13.4 万 | 几乎都是人在讲，靠一句一个大字和小图标撑起来。不是每支都要飞 |
+| [DeVp1cryAru](https://www.instagram.com/reel/DeVp1cryAru/) | 12 万 | 月供的数字站在房间里，镜头往后拉它就缩进去（3.7 秒）；家具飞出去剩空房（4.7）；凉亭从天上掉下来落在平台上（12.2）；一闪变成晚上（13.5） |
+| [Dagxh4hyf69](https://www.instagram.com/reel/Dagxh4hyf69/) | 11.2 万 | 过亮之后，排屋一秒里自己盖好，镜头同时在走（5.5–6.7）；发光的线沿着路跑过去（8.2–9.2）；暗的玻璃门推开就是花园（9.5–10.2）；隔着一片木板看进去，她在另一间房（22.3） |
+| [DZKYkHXyNix](https://www.instagram.com/reel/DZKYkHXyNix/) | 7.9 万 | 地皮蓝框 → 蓝色的楼冲上来，画面跟着转 → 过亮，楼盖好（12.5–14.3）；空房间家具一件一件来（19.7）；同一个角度白天变晚上（26.2） |
+| [DfCUBJKSTsy](https://www.instagram.com/reel/DfCUBJKSTsy/) | 7.7 万 | 地名写在海面上（5.2）；蓝线框长成楼（8.2–9.0）；地界描出来，同一格白天切晚上，字刚好出来（13.5） |
+| [DZZo5U3yXcD](https://www.instagram.com/reel/DZZo5U3yXcD/) | 6.3 万 | 新盘最像样的一支：人被甩出去 → 过亮的航拍 → 转弯 → 楼盖好，字写在天上；白天翻成晚上（8.3）；从阳台门出去看高尔夫（28.0） |
+| [DbP0JlISGJA](https://www.instagram.com/reel/DbP0JlISGJA/) | 4.2 万 | 大字浮在湖面上（1.6、18.1）；整间屋先是过亮的白，再变回有颜色（13–14.3）；字写在天上，一部分躲在屋顶后面（15.5–16.8） |
+| [Dcya4Foy-qY](https://www.instagram.com/reel/Dcya4Foy-qY/) | 3.1 万 | 字留在原地，后面的地方换掉（0.6）；一个圆角小框里 0.1 秒换一张，连十张（5.0）；字被甩走（11.6） |
+| [Dd5FddpyjHR](https://www.instagram.com/reel/Dd5FddpyjHR/) | 2.9 万 | 马来文的盘。设施一个 1 秒，每两刀有一刀是白的（14.4–20.3）；字站在草地上、写在按摩池上 |
+| [De1XANDSFlb](https://www.instagram.com/reel/De1XANDSFlb/) | 2.3 万 | 全片变黑白，只有这个项目有颜色，再全部变回彩色（8.6–10.7）；**甩上去剩一片蓝天，再从蓝天掉到下一个地方**（13.9）；字压在电视塔中间（15.1） |
+| [DZFOgrcySzG](https://www.instagram.com/reel/DZFOgrcySzG/) | 1.8 万 | 绕着没盖好的楼越转越快，最快那一刻换成盖好的（14.8）；走廊越走越快，冲出窗口就是球场（22.4） |
+| [DUaqUOAklBL](https://www.instagram.com/reel/DUaqUOAklBL/) | 1.3 万 | 贴着泳池边倾斜着转，再放平落在木平台（3.0–4.0）；橙色烧一两格；从正上方看没盖好的楼，抬头、转、变成盖好的（12.6–14.4） |
+| [DafckYZSgy9](https://www.instagram.com/reel/DafckYZSgy9/) | 1.3 万 | 人被甩出画面 → 航拍，一面旗立在城市中间，镜头往下冲穿过去（6.0–7.3）；车厢换到月台，字留在原地（26.1–26.4）；扶梯、屋顶、餐厅斜着转进来再放平（27.7、30.1、31.2） |
+| [DZeywH6SqGE](https://www.instagram.com/reel/DZeywH6SqGE/) | 1.2 万 | 工地 → 起到一半 → 盖好，三次落地都过亮两三格（8.0、9.2、11.7）；塔吊从镜头旁边擦过去（10.2–10.6）；字只放在起到一半那一格 |
+| [DfzL8KuyAIq](https://www.instagram.com/reel/DfzL8KuyAIq/) | 1.2 万 | 地皮涂橙色 → 过亮 → 盖好的排屋 → 过亮 → 会所，名字在天上（12.4–17.4）；高塔左右各跳一个词，镜头接着往后拉（19.5–20.8） |
+| [DbCPHKAyjnm](https://www.instagram.com/reel/DbCPHKAyjnm/) | 1.1 万 | 镜头从前面一排屋顶后面升上来，露出要讲的那间（41.1–41.9）；三个区各涂一种颜色，区名写在屋顶上（33.4–35.6） |
+| [DbAww4JyTAl](https://www.instagram.com/reel/DbAww4JyTAl/) | 1.1 万 | 一团蓝光冲过来变成地皮的框，一边打转一边长出楼（5.0–6.7）；歪着换成晚上（8.0）；第二块地线框长成玻璃楼，最快那一刻换成盖好的，名字从天上掉下来（8.7–10.5） |
+| [Da5EcRxSZ82](https://www.instagram.com/reel/Da5EcRxSZ82/) | 1.1 万 | 上面那支的英文版。走廊冲出窗外 → 一片过亮的蓝 → 地皮 → 过亮 → 楼盖好（12.0–14.2）。一套素材剪两个语言 |
+| [DYy8AQKyano](https://www.instagram.com/reel/DYy8AQKyano/) | 1.1 万 | **开场没有人，4 秒讲完一个新盘。** 过亮的航拍 → 0.9 冲下去，地皮亮蓝框 → 2.4 蓝块往上长、越转越快 → 2.7 过亮，楼盖好 → 3.75 一刀换晚上，名字写在天上 |
+| [DcgTVVfyFvc](https://www.instagram.com/reel/DcgTVVfyFvc/) | 8,400 | 没有画面，只有两句大字：字一路缩小，三分一秒的白、绿、紫横条扫过去就换下一句（1.0–1.3），最后字放大冲出画面，接真人（2.6–2.8） |
+| [DfuLqjFS57Y](https://www.instagram.com/reel/DfuLqjFS57Y/) | 7,300 | 三张黑白接彩色，人先变成白色剪影闪两次（0–1.9）；字躺在地砖上，跟着镜头转（5.8–6.8）；同一道楼梯白天换晚上，再往上走（12.7–14.4）；过亮冲进衣帽间（32.7–33.0） |
+| [DYbMb-AS61D](https://www.instagram.com/reel/DYbMb-AS61D/) | 7,200 | 价钱躺在空地上（4.7–5.9）→ 往上升，地皮涂蓝 → 过亮 → 一栋白玻璃楼插下去（8.2）→ 打转换成盖好的（8.6–8.9）→ 过亮 → 晚上，三行字一行一行写在天上，再打一道光（9.5–10.1） |
+| [DdnNM1Fybj5](https://www.instagram.com/reel/DdnNM1Fybj5/) | 6,100 | 平视往上翻，变成正上方往下看（18.9–19.4）；地界的蓝线一路描过去，描到哪里，地名出到哪里（19.9–21.7） |
+| [DVN9YQWkvtK](https://www.instagram.com/reel/DVN9YQWkvtK/) | 4,800 | 从湖面的倒影抬头，才看到工地（15.5–17.1）→ 倒着甩，颜色拖成一条条 → 晚上，楼盖好（18.4–19.0）→ 灯一下全亮，名字从天上掉下来（19.8–20.1） |
+| [DWbCm95SiDk](https://www.instagram.com/reel/DWbCm95SiDk/) | 4,700 | 从房间过亮，冲向窗口，双塔从玻璃后面冲过来（26.0–28.2）→ 往上绕 → 城市变黑白，只有一栋是金色（28.9–29.6） |
+| [DXvD412ySVF](https://www.instagram.com/reel/DXvD412ySVF/) | 3,800 | 航拍 → 往下冲，工地变盖好（3.9–4.3）→ 晚上，楼边描一圈金光（4.7–6.5）→ 白天，镜头沿着楼往下滑到泳池（6.6–7.7）→ 泳池白天晚上闪两次（8.5–8.9） |
+
+### 只看缩图，但有一两秒值得学的
+
+| 片 | 播放 | 看哪几秒 |
+|---|---|---|
+| [DUoqoavkiIp](https://www.instagram.com/reel/DUoqoavkiIp/) | 7,200 | 空房子换成有家具，同一个角度，三间房连着来（13–21.9） |
+| [DYi8UWLyYzu](https://www.instagram.com/reel/DYi8UWLyYzu/) | 6,300 | 整个城市只有这两栋楼是金色（32.7–33.6）；地皮金框，字直着排在两边（34.0–34.9） |
+| [DYgY-RdSuvT](https://www.instagram.com/reel/DYgY-RdSuvT/) | 4,900 | 工地 → 楼从地上亮起来 → 盖好 → 过亮，地名和图钉（6.2–7.9） |
+| [DWyHON9StBU](https://www.instagram.com/reel/DWyHON9StBU/) | 4,500 | 字斜着躺在地上，人走过去（0.6–4.4）；走廊白天换晚上（15.4–15.6）；左边一句、右边一句，两个俯拍对着来（30.7–32.8） |
+| [DV53oLfkuCD](https://www.instagram.com/reel/DV53oLfkuCD/) | 3,600 | 同一间店面、同一个角度，换五种用途：仓库、咖啡店、餐厅、服装店、画室（34.6–40.2） |
+| [DWYlkmSyQ5j](https://www.instagram.com/reel/DWYlkmSyQ5j/) | 3,200 | 空房 → 沙发 → 地毯 → 灯亮 → 天黑，同一个角度，两秒（10.3–12.4） |
+
+**已经放进做法里的：** 最快那一格换东西；过亮落地；字写在天上、水上、草地上；地皮描边再长出一栋发光的楼（[hero-layouts.md](hero-layouts.md) 版式 19）；全部黑白，只有这个盘有颜色（版式 20）；天空当接点；同一个角度换东西。**现在的脚本做不到的：** 会转的 3D 线框楼、透明房子、家具一件一件掉下来，要另外用 3D 软件做，不要答应 agent。
+
+# 2026-10 以前看过的 L17 四支
 
 以下画面观察用于选择做法。前三条为源视频帧，帧号从零开始。第四条为原帖播放器抽样，不能据此确定具体切点。软件、滤镜和实拍器材无法从成片确认。
 

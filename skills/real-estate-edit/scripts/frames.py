@@ -19,8 +19,10 @@ p.add_argument("--each", type=int, default=8, help="Frames on each side, 1 to 60
 a = p.parse_args()
 if not 1 <= a.each <= 60 or a.seconds < 0:
     p.error("Check --each and seconds")
+if not a.video.exists():
+    p.error(f"找不到这段影片：{a.video}")
 if a.out.exists():
-    p.error("Choose a new output path")
+    p.error("输出的图已经有了，换一个档名")
 data = json.loads(
     subprocess.check_output(
         [
