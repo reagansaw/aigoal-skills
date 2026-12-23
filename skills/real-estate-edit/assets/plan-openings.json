@@ -1,0 +1,38 @@
+{
+ "_说明": [
+  "十二种开头。长什么样看 openings.jpg，怎样挑看 references/openings.md。这不是一支片，是给你复制的。",
+  "id 前面的号码就是第几种。把同一个号码的镜头整组复制到你的 plan.json 最前面，换素材、换字。第 2 种的片名写在 over 里，要一起搬。",
+  "字全部是示范，照你的盘改。999000 是假的价钱。",
+  "这里用 sec 是方便看。接了歌以后换成 beats，重点那个词用 on 踩在拍上。",
+  "照片会动是因为写了 cam。换成影片就可以拿掉，用影片自己的运镜。"
+ ],
+ "fps": 30, "bpm": 60, "base": "素材",
+ "shots": [
+  {"id": "1 会动的海报", "src": "走路.mp4", "sec": 4, "style": "海报", "person": true, "cam": {"z": [1.0, 1.42], "at": [0.5, 0.36]}, "text": [{"type": "poster", "still": true, "behind": true, "top": ["Your brand", "The place", "Freehold"], "pre": "Come for a walk.", "title": ["OPEN", "HOUSE"], "left": ["Saturday", "Ten in the morning,", "stay for coffee"], "right": ["12", "Units"], "foot": ["Your name", ""]}]},
+  {"id": "2a 老电影片名", "src": "生活.mp4", "sec": 1.6, "style": "老电影", "band": 0.56, "cam": {"z": [1.0, 1.04], "at": [0.5, 0.5]}},
+  {"id": "2b 老电影片名", "src": "客厅.mp4", "sec": 1.4, "style": "老电影", "band": 0.56, "cam": {"z": [1.0, 1.04], "at": [0.5, 0.45]}},
+  {"id": "2c 老电影片名", "src": "晚上.jpg", "sec": 1.6, "style": "老电影", "band": 0.56, "cam": {"z": [1.0, 1.04], "at": [0.5, 0.5]}},
+  {"id": "3 一个词变斜体", "src": "讲话.mp4", "sec": 3.4, "style": "换体", "tint": "#f6d9bd", "person": true, "cam": {"z": [1.0, 1.04], "at": [0.5, 0.3]}, "text": [{"type": "hero", "lines": ["something", "*quieter*"], "place": "split", "ats": [0.2, 0.6], "to": 1.6, "out": "fling"}, {"type": "hero", "lines": ["for the", "*weekend*"], "place": "split", "ats": [1.75, 2.15]}]},
+  {"id": "4 地名坐在天际线上", "src": "空地.jpg", "sec": 3.4, "style": "换体", "cam": {"z": [1.0, 1.1], "at": [0.5, 0.42]}, "text": [{"type": "hero", "lines": ["just outside", "*the city*"], "at": 0.5, "w": 0.8, "cap": 0.075, "bottom": 0.405, "ink": "#ffffff", "tint": "#ffffff", "small": {"wght": 500}}]},
+  {"id": "5 上面不动，下面一直换", "src": "走路.mp4", "sec": 3.4, "style": "留白", "person": true, "cam": {"z": [1.0, 1.28], "at": [0.5, 0.34]}, "text": [{"type": "hero", "lines": ["what if"], "at": 0.12, "place": "head", "w": 0.66, "key": {"wght": 700}}, {"type": "hero", "lines": ["*this?*"], "at": 0.6, "to": 1.3, "y": 0.56, "fill": "neg"}, {"type": "hero", "lines": ["*and this?*"], "at": 1.35, "to": 2.15, "y": 0.56, "fill": "neg"}, {"type": "talk", "words": [[2.2, "ten minutes"], [2.65, "from your"], [2.95, "front door"]], "y": 0.56, "ink": "#15181d"}]},
+  {"id": "6 大片空天三行字", "src": "白天.jpg", "sec": 3.4, "style": "留白", "cam": {"z": [1.0, 1.06], "at": [0.5, 0.6]}, "text": [{"type": "hero", "lines": ["the most", "*peaceful*", {"t": "address", "role": "small"}], "at": 0.6, "x": 0.57, "y": 0.23, "w": 0.7}]},
+  {"id": "7a 细和重对调", "src": "讲话.mp4", "sec": 1.7, "style": "细重", "tint": "#ffd9b8", "person": true, "cam": {"z": [1.0, 1.02], "at": [0.5, 0.3]}, "text": [{"type": "hero", "lines": ["it is no", "*secret*"], "place": "split", "ats": [0.2, 0.6]}]},
+  {"id": "7b 细和重对调", "src": "讲话.mp4", "sec": 1.7, "style": "细重", "tint": "#ffd9b8", "person": true, "cut": "cut", "cam": {"z": [1.22, 1.24], "at": [0.5, 0.22]}, "text": [{"type": "hero", "lines": ["buyers", "*come back*"], "place": "split", "ats": [0.2, 0.6], "small": {"wght": 800, "it": true}, "key": {"wght": 300, "it": false}}]},
+  {"id": "8a 一个词一个镜头", "src": "睡房.mp4", "sec": 0.6, "style": "窄高", "cam": {"z": [1.0, 1.04], "at": [0.5, 0.5]}, "text": [{"type": "hero", "lines": ["*WAKE*"], "at": 0, "cap": 0.082, "w": 0.8, "y": 0.33, "in": "cut", "fill": "#ffffff"}]},
+  {"id": "8b 一个词一个镜头", "src": "客厅.mp4", "sec": 0.6, "style": "窄高", "cam": {"z": [1.0, 1.04], "at": [0.5, 0.5]}, "text": [{"type": "hero", "lines": ["*UP*"], "at": 0, "cap": 0.082, "w": 0.8, "y": 0.33, "in": "cut", "fill": "#ffffff"}]},
+  {"id": "8c 一个词一个镜头", "src": "白天.jpg", "sec": 1.6, "style": "窄高", "cam": {"z": [1.0, 1.05], "at": [0.5, 0.6]}, "text": [{"type": "hero", "lines": ["*HERE?*"], "at": 0, "cap": 0.082, "w": 0.8, "y": 0.33, "in": "cut", "tint": "#ff5a2a"}]},
+  {"id": "9 价钱从头后面跑上来", "src": "讲话.mp4", "sec": 3.0, "style": "留白", "person": true, "cam": {"z": [1.0, 1.04], "at": [0.5, 0.3]}, "text": [{"type": "hero", "lines": ["from", {"count": [880000, 999000], "sec": 1.2, "fmt": "RM{:,}", "role": "key"}], "at": 0.35, "place": "head"}]},
+  {"id": "10a 天黑，字留在原地", "src": "白天.jpg", "sec": 1.5, "style": "细重", "cam": {"z": [1.0, 1.02], "at": [0.5, 0.6]}, "text": [{"type": "hero", "lines": ["*tonight*"], "at": 0.3, "x": 0.57, "y": 0.27, "w": 0.68, "fill": "#ffffff", "out": "cut"}]},
+  {"id": "10b 天黑，字留在原地", "src": "晚上.jpg", "sec": 2.0, "style": "细重", "cut": "cut", "cam": {"z": [1.02, 1.05], "at": [0.5, 0.6]}, "text": [{"type": "hero", "lines": ["*tonight*"], "at": 0.1, "x": 0.57, "y": 0.27, "w": 0.68, "fill": "#ff6a3a", "glow": ["#ff4a1a", 1.0], "sfx": "neon", "in": "neon"}]},
+  {"id": "11a 四秒讲完一个新盘", "src": "空地.jpg", "sec": 1.2, "style": "留白", "cam": {"z": [1.0, 1.06], "at": [0.5, 0.7]}, "text": [{"type": "hero", "lines": ["not built", "*yet*"], "at": 0.3, "y": 0.2}]},
+  {"id": "11b 四秒讲完一个新盘", "grow": [["空地.jpg", 0], ["盖好.jpg", 0.1]], "grow_sec": 1.3, "sec": 1.6, "style": "留白", "cut": "join", "cam": {"z": [1.06, 1.0], "at": [0.5, 0.7]}},
+  {"id": "11c 四秒讲完一个新盘", "src": "盖好晚上.jpg", "sec": 1.6, "style": "留白", "cut": "cut", "cam": {"z": [1.0, 1.05], "at": [0.5, 0.6]}, "text": [{"type": "hero", "lines": ["your", "*project*"], "at": 0.3, "y": 0.17}]},
+  {"id": "12a 先不给字", "src": "客厅.mp4", "sec": 1.2, "style": "留白", "cam": {"z": [1.0, 1.05], "at": [0.5, 0.5]}},
+  {"id": "12b 先不给字", "src": "睡房.mp4", "sec": 1.2, "style": "留白", "cam": {"z": [1.0, 1.05], "at": [0.5, 0.5]}},
+  {"id": "12c 先不给字", "src": "白天.jpg", "sec": 1.8, "style": "留白", "cam": {"z": [1.0, 1.05], "at": [0.5, 0.55]}, "text": [{"type": "hero", "lines": ["*SUNDAY*"], "at": 0.4, "y": 0.432, "w": 0.84, "cap": 0.2, "key": {"wght": 800, "spacing": -0.03}, "hide": [0, 0.455, 1, 0.56]}]}
+ ],
+ "over": [
+  {"from": "2b 老电影片名", "at": 0, "until": "2c 老电影片名", "type": "hero", "lines": ["THE LONG", "*WEEKEND*", "~A house by the trees"], "style": "老电影", "w": 0.72, "cap": 0.05}
+ ],
+ "sound": {"lufs": -14.5}
+}

@@ -4,7 +4,7 @@
   python3 film.py plan.json --still 3.2 a.jpg       看第 3.2 秒那一格
   python3 film.py plan.json --sheet s.jpg           每个镜头的头、中、尾排成一张
   python3 film.py plan.json --grid 开场 0.8 g.jpg    印上格线，量地面 / 墙面的四个角（可以一次给几组：开场 0.8 结尾 1.2 g.jpg）
-plan.json 每一栏怎么写：references/hero-layouts.md（字）、references/camera-moves.md（镜头）。
+plan.json 每一栏怎么写：references/type-styles.md（整支片用哪一款字）、references/hero-layouts.md（字）、references/camera-moves.md（镜头）。
 需要 ffmpeg、opencv-python、numpy、Pillow。人后字要抠人：用同一套帮手里的 video-craft。"""
 import argparse
 import concurrent.futures as cf
@@ -28,6 +28,8 @@ sys.path.insert(0, str(HERE))
 import effects as fx  # noqa: E402
 import motion as mo  # noqa: E402
 import property_type as pt  # noqa: E402
+import type_styles as ts  # noqa: E402
+from film_sound import away  # noqa: E402
 from property_type import T2, Word, back, clamp, draw, imread, imwrite, out3, out5, place, plane, smooth  # noqa: E402
 
 X264 = ["-c:v", "libx264", "-preset", "faster", "-crf", "15", "-threads", "2", "-x264-params", "rc-lookahead=8:ref=1", "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
@@ -38,7 +40,7 @@ TO709 = "scale=in_range=full:out_range=limited:out_color_matrix=bt709,format=yuv
 def probe(p):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate:format=duration", "-of", "json", str(p)], capture_output=True, text=True)
     if r.returncode:
-        raise SystemExit(f"{'这段影片打不开' if pathlib.Path(p).exists() else '找不到这段影片'}：{p}")
+        raise SystemExit(f"{'这段影片打不开' if pathlib.Path(p).exists() else '找不到这段影片'}：{p}{cloud(p)}")
     d = json.loads(r.stdout)
     a, b = map(int, d["streams"][0]["r_frame_rate"].split("/"))
     return d["streams"][0]["width"], d["streams"][0]["height"], a / b, float(d["format"].get("duration") or 0)
@@ -55,11 +57,19 @@ def cover(im, W, H, crop=None):
     return cv.warpAffine(im, M, (W, H), flags=cv.INTER_CUBIC if s > 1 else cv.INTER_AREA, borderMode=cv.BORDER_REPLICATE)
 
 
+def cloud(p):
+    """档案还在云端没有下载，就补一句怎样救。"""
+    return "\n它还在云端，没有下载到这台电脑。对它按右键选「立即下载」，再跑一次。" if pathlib.Path(p).exists() and away(p) else ""
+
+
 def need(p):
     im = imread(p)
     if im is None:
-        raise SystemExit(f"打不开这张图：{p}")
+        raise SystemExit(f"{'打不开' if pathlib.Path(p).exists() else '找不到'}这张图：{p}{cloud(p)}")
     return im
+
+
+STILLS = (".jpg", ".jpeg", ".png", ".webp")
 
 
 class Reader:
@@ -75,7 +85,7 @@ class Reader:
             s.edge = cv.GaussianBlur(np.random.default_rng(3).normal(0, 1, (1, W)).astype(np.float32), (0, 0), 26)[0] * 260
             return
         s.path = base / shot["src"]
-        if s.path.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
+        if s.path.suffix.lower() in STILLS:
             s.kind, s.im = "img", cover(need(s.path), W, H, shot.get("crop"))
         else:
             s.kind = "vid"
@@ -411,13 +421,20 @@ def _whole(a, b):
 # ---------- 抠人、跟踪 ----------
 def _here(f):
     """档案真的在这台电脑里（不是只剩云端的空壳）。"""
-    return f.exists() and not getattr(f.stat(), "st_flags", 0) & 0x40000000
+    return f.exists() and not away(f)
 
 
 def _craft():
-    ds = [d for d in (HERE.parents[1] / "video-craft/tools", pathlib.Path.home() / ".claude/skills/video-craft/tools") if (d / "vision_fallback.py").exists()]
+    """抠人的小工具在哪里。用过一次就在这台电脑留一份：帮手放在云端硬盘，档案变回「只在云端」的时候也照样能用。"""
+    names, mine = ("vision_fallback.py", "personmatte"), pathlib.Path.home() / ".cache/video-craft/tools"
+    ds = [d for d in (HERE.parents[1] / "video-craft/tools", pathlib.Path.home() / ".claude/skills/video-craft/tools", mine) if (d / names[0]).exists()]
     for d in ds:
-        if all(_here(d / f) for f in ("vision_fallback.py", "personmatte") if (d / f).exists()):
+        if all(_here(d / f) for f in names if (d / f).exists()):
+            if d != mine:
+                mine.mkdir(parents=True, exist_ok=True)
+                for f in names:
+                    if (d / f).exists() and (not (mine / f).exists() or (mine / f).stat().st_size != (d / f).stat().st_size):
+                        shutil.copyfile(d / f, mine / f)
             return d
     if not ds:
         raise SystemExit("人后字要抠人，请先装 video-craft 帮手。")
@@ -434,7 +451,7 @@ def mattes(src, start, count, cache):
     """抠人遮罩（540 宽的灰阶图，存在 plan 旁边的 .cache）。"""
     key = hashlib.md5(f"{src}|{os.path.getsize(src)}|{start:.3f}|{count}".encode()).hexdigest()[:12]
     d = cache / f"matte-{key}"
-    if d.exists() and len(list(d.glob("*.png"))) >= count - 2:
+    if d.exists() and len(list(d.glob("*.png"))) >= max(1, count - 2):
         return d
     d.mkdir(parents=True, exist_ok=True)
     tools = _craft()
@@ -443,7 +460,11 @@ def mattes(src, start, count, cache):
     with tempfile.TemporaryDirectory() as t:
         os.makedirs(t + "/i")
         os.makedirs(t + "/o")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{start:.4f}", "-i", str(src), "-frames:v", str(count), "-vf", "scale=720:-2", "-start_number", "0", "-q:v", "3", t + "/i/%05d.jpg"], check=True)
+        if pathlib.Path(src).suffix.lower() in STILLS:             # 照片只有一格
+            q = need(pathlib.Path(src))
+            imwrite(pathlib.Path(t + "/i/00000.jpg"), cv.resize(q, (720, round(720 * q.shape[0] / q.shape[1])), interpolation=cv.INTER_AREA))
+        else:
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{start:.4f}", "-i", str(src), "-frames:v", str(count), "-vf", "scale=720:-2", "-start_number", "0", "-q:v", "3", t + "/i/%05d.jpg"], check=True)
         b = tools / "personmatte"
         if use_native(str(b)):
             if not os.access(b, os.X_OK):                        # 装 skill 时常会掉了可执行权限：复制一份到缓存再开
@@ -461,6 +482,40 @@ def mattes(src, start, count, cache):
             m = imread(f"{t}/o/{f}", 0)
             m = cv.resize(m, (540, round(540 * m.shape[0] / m.shape[1])), interpolation=cv.INTER_AREA)
             imwrite(d / f, cv.GaussianBlur(cv.erode(m, np.ones((2, 2), np.uint8)), (0, 0), .7))
+    return d
+
+
+def fronts(src, start, count, cache):
+    """从镜头前面扫过去的东西（叶子、柱子、门框）：颜色暗，又比后面的天空、墙、水跑得快。存成遮罩，字会躲到它后面。镜头写 front = true 才会算。"""
+    key = hashlib.md5(f"front1|{src}|{os.path.getsize(src)}|{start:.3f}|{count}".encode()).hexdigest()[:12]
+    d, w = cache / f"front-{key}", 360
+    if d.exists() and len(list(d.glob("*.png"))) >= max(1, count - 2):
+        return d
+    d.mkdir(parents=True, exist_ok=True)
+    c = cv.VideoCapture(str(src))
+    h = round(w * c.get(cv.CAP_PROP_FRAME_HEIGHT) / c.get(cv.CAP_PROP_FRAME_WIDTH) / 2) * 2
+    c.release()
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start:.4f}", "-i", str(src), "-frames:v", str(count), "-vf", f"scale={w}:{h}:flags=area", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
+    g = np.frombuffer(raw, np.uint8).reshape(-1, h, w)
+    n, dis, ss = len(g), cv.DISOpticalFlow_create(cv.DISOPTICAL_FLOW_PRESET_MEDIUM), lambda x, a, b: smooth_((x - a) / (b - a))
+    none = np.zeros((h, w), np.float32)
+
+    def like(i, j):                                                  # 每一点是不是跟扫过去那样东西走同一个方向、一样快
+        v, lit, dark = dis.calc(g[i], g[j], None) / w, g[i] > 97, g[i] < 77
+        v = v - (np.median(v[lit], 0) if lit.mean() > .08 else 0)
+        hot = dark & (np.linalg.norm(v, axis=2) > .03)
+        q = np.median(v[hot], 0) if hot.mean() >= .012 else np.zeros(2)
+        m = float(np.hypot(*q))
+        return none if m < .025 else (ss(v @ q / m ** 2, .30, .65) * (1 - ss(np.abs(v[..., 0] * q[1] - v[..., 1] * q[0]) / m ** 2, .5, .9))).astype(np.float32)
+    a = [np.rint(255 * cv.blur(np.mean([like(i, j) for j in (i + 1, i - 1) if 0 <= j < n] or [none], 0), (9, 9))).astype(np.uint8) for i in range(n)]
+    box = lambda x: cv.blur(x, (21, 21))
+    for i in range(n):
+        lum = g[i].astype(np.float32) / 255
+        m = ss((np.mean(a[max(0, i - 1):i + 2], 0) + a[i]) / 510, .22, .50) * (1 - ss(lum, .24, .40))
+        m = cv.morphologyEx(m.astype(np.float32), cv.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+        u, v = box(lum), box(m)                                       # 照着原图的边把遮罩修准
+        k = (box(lum * m) - u * v) / (box(lum * lum) - u * u + 2e-3)
+        imwrite(d / f"{i:05d}.png", np.rint(255 * np.clip((box(k) * lum + box(v - k * u)) * 1.15 - .06, 0, 1)).astype(np.uint8))
     return d
 
 
@@ -517,7 +572,7 @@ def life(it, t, end):
         return None
     q, r = t - a, b - t
     how, bye = it.get("in", "pop"), it.get("out", "cut" if b >= end - 1e-6 else "fade")
-    o = dict(op=1., sc=1., dx=0., dy=0., q=q, letters=None, wipe=None, slide=0.)
+    o = dict(op=1., sc=1., dx=0., dy=0., q=q, letters=None, wipe=None, slide=0., lift=None, bob=0.)
     if how == "pop":
         o.update(op=clamp(q / .06 + .35), sc=.62 + .38 * back(q / .17))
     elif how == "grow":
@@ -537,6 +592,16 @@ def life(it, t, end):
         o.update(op=clamp(q / .05), dy=1.5 * (1 - out5(q / .22)))
     elif how in ("slide", "slide_l", "slide_r"):
         o.update(slide=(1 - out5(q / .20)) * (-1 if how == "slide_l" else 1))
+    elif how == "land":                                   # 从大一点点缩到位，缩过头一点点再回来：zoom 完有一点弹
+        o.update(op=clamp(q / .07 + .25), sc=1 + (float(it.get("zoom", 1.12)) - 1) * math.exp(-q / .085) * math.cos(2 * math.pi * q / .46))
+    elif how == "up":                                     # 陪衬的字：淡进来，同时升一点点
+        o.update(op=smooth(q / .18), dy=.42 * (1 - out3(q / .34)))
+    elif how == "mask":                                   # 从一条看不见的线下面升上来
+        o.update(lift=out3(q / it.get("sec", .55)))
+    elif how == "rush":                                   # 从旁边拖着残影冲进来，0.17 秒站稳
+        o.update(op=clamp(q / .04 + .3), slide=-.42 * (1 - out5(q / .17)))
+    elif how == "neon":                                   # 灯管亮起来：闪两下才稳
+        o.update(op=float(np.interp(q, [0, .04, .07, .12, .15, .22, .26, .40], [.55, .7, .12, .12, .85, .35, .8, 1.])))
     elif how in ("drop", "letters", "type", "pop_l"):
         o.update(letters={"letters": "rise", "pop_l": "pop"}.get(how, how))
     if bye == "fade" and r < .12:
@@ -548,6 +613,12 @@ def life(it, t, end):
         p = 1 - r / .20
         o["sc"] *= 1 + 2.6 * p * p
         o["op"] *= 1 - p ** 3
+    elif bye == "fling" and r < .13:                      # 往右边甩出去
+        p = 1 - r / .13
+        o["slide"] += .75 * p ** 3
+        o["op"] *= 1 - .65 * p
+    if it.get("bob"):                                     # 落地以后自己上下弹一下（画面高的几分之几）
+        o["bob"] = float(it["bob"]) * ts.bounce(t - float(it.get("land", a)))
     o["sc"] *= 1 + float(it.get("push", .012)) * q        # 停着也慢慢变大一点点，不死板
     return o
 
@@ -565,7 +636,7 @@ def fill_of(it, frame=None, dflt="#ffffff"):
     if isinstance(f, str):
         if f.startswith("#"):
             return ("solid", f)
-        return ("map", *f.split("+"))                     # "sea" 或 "sea+#1c49c9"
+        return ("neg",) if f in ("neg", "difference") else ("map", *f.split("+"))      # 反相；"sea" 或 "sea+#1c49c9"
     if f[0] == "img":                                     # ["img", "水面.jpg", 亮度]：拿一张照片当花纹（河、树、砖）
         return ("tex", _texture(str(BASE / f[1])), f[2] if len(f) > 2 else 118)
     if f[0] == "tex" and frame is not None:               # ["tex", x, y, w, h, 亮度]：拿这一格画面的一块当花纹
@@ -576,8 +647,8 @@ def fill_of(it, frame=None, dflt="#ffffff"):
 
 
 @functools.lru_cache(maxsize=512)
-def _word(t, font, wght, it, track, width, cap, px, zh, tab):
-    return Word(t, font, wght, it, track, width, cap, px, zh, tab)
+def _word(t, font, wght, it, track, width, cap, px, zh, tab, hollow=0.):
+    return Word(t, font, wght, it, track, width, cap, px, zh, tab, hollow)
 
 
 def word_of(it, W, H):
@@ -588,21 +659,21 @@ def word_of(it, W, H):
         k["cap"] = it["cap"] * H
     else:
         k["cap"] = .05 * H
-    return _word(it["t"], it.get("font", "round"), it.get("wght", 900), it.get("it", False), it.get("spacing", 0.), k.get("width"), k.get("cap"), None, it.get("zh", .92), it.get("tab", False))
+    return _word(it["t"], it.get("font", "round"), it.get("wght", 900), it.get("it", False), it.get("spacing", 0.), k.get("width"), k.get("cap"), None, it.get("zh", .92), it.get("tab", False), it.get("hollow", 0.))
 
 
-def put(frame, it, t, end, M, W, H, person=None, keep=None, fps=25, moves=None):
+def put(frame, it, t, end, M, W, H, person=None, keep=None, fps=25, moves=None, quiet=None):
     """M(sc, dx, dy, slide) → 3×3。处理进出场、动态模糊、遮挡。写了 count 就是会跑的数字：字号照最后那个数定，跑的时候不会忽大忽小。
-    moves：画面自己带着字走（几个 3×3，平均起来就是糊）。"""
+    moves：画面自己带着字走（几个 3×3，平均起来就是糊）。quiet：给一个 list，就不画字，只记下字后面哪里要静一点（halo）。"""
     L = life(it, t, end)
-    if L is None:
+    if L is None or quiet is not None and not it.get("halo"):
         return
     if "count" in it:
         a, b, fmt = *it["count"], it.get("fmt", "{:,}")
         it = {"font": "didone", "wght": 800, "tab": True, **it}
         px = word_of({**it, "t": fmt.format(b)}, W, H).px
         it = {**it, "t": pt.count((t - it.get("at", 0)) / it.get("sec", 1.), a, b, fmt)}
-        w = _word(it["t"], it["font"], it["wght"], it.get("it", False), it.get("spacing", 0.), None, None, px, it.get("zh", .92), it["tab"])
+        w = _word(it["t"], it["font"], it["wght"], it.get("it", False), it.get("spacing", 0.), None, None, px, it.get("zh", .92), it["tab"], it.get("hollow", 0.))
     else:
         w = word_of(it, W, H)
     if keep is not None and isinstance(it.get("hide"), list):          # hide = [左, 上, 右, 下]：只有这一框里的楼可以挡字，云就挡不到
@@ -611,16 +682,22 @@ def put(frame, it, t, end, M, W, H, person=None, keep=None, fps=25, moves=None):
         box[y0:y1, x0:x1] = keep[y0:y1, x0:x1]
         keep = box
     st = pt.spoken(L["q"], it["when"]) if "when" in it else pt.letters(L["q"], len(w.glyphs), L["letters"], it.get("gap", .045), it.get("dur", .16)) if L["letters"] else None
-    Ms = M(w, L["sc"], L["dx"] * w.px, L["dy"] * w.px, L["slide"])
+    bob = L["bob"] * H
+    Ms = M(w, L["sc"], L["dx"] * w.px, L["dy"] * w.px + bob, L["slide"])
+    if quiet is not None:
+        q = moves[0] @ Ms if moves else Ms
+        quiet.append((w, q, it["halo"] * min(1., L["op"]) * it.get("op", 1.) * (L["lift"] if L["lift"] is not None else 1.)))
+        return
     if L["slide"] > .02 or L["slide"] < -.02:
         P = life(it, max(float(it.get("at", 0)), t - 1 / fps), end)
-        Ms = [M(w, L["sc"], L["dx"] * w.px, L["dy"] * w.px, L["slide"] + (P["slide"] - L["slide"]) * k / 6 * .7) for k in range(7)]
+        c = max(6, min(24, math.ceil(abs(P["slide"] - L["slide"]) * .7 * W / 9)))
+        Ms = [M(w, L["sc"], L["dx"] * w.px, L["dy"] * w.px + bob, L["slide"] + (P["slide"] - L["slide"]) * k / c * .7) for k in range(c + 1)]
     else:                                                 # 字自己动得快的时候（砸下来、冲上来）也要糊
         N = life(it, min(t + .5 / fps, end - 1e-4), end) or L
         far = max(abs(N["sc"] - L["sc"]) * w.ink_w / 2, abs(N["dy"] - L["dy"]) * w.px)
         if far > 5:
             c = min(12, math.ceil(far / 5)) + 1
-            Ms = [M(w, L["sc"] + (N["sc"] - L["sc"]) * k / c, L["dx"] * w.px, (L["dy"] + (N["dy"] - L["dy"]) * k / c) * w.px, 0.) for k in range(c + 1)]
+            Ms = [M(w, L["sc"] + (N["sc"] - L["sc"]) * k / c, L["dx"] * w.px, (L["dy"] + (N["dy"] - L["dy"]) * k / c) * w.px + bob, 0.) for k in range(c + 1)]
     if moves:
         Ms = [S @ m for S in moves for m in (Ms if isinstance(Ms, list) else [Ms])][:40]
     sheen = None
@@ -628,7 +705,7 @@ def put(frame, it, t, end, M, W, H, person=None, keep=None, fps=25, moves=None):
         s = (L["q"] - it["sheen"]) / .38
         sheen = s if 0 < s < 1 else None
     draw(frame, w, Ms, fill_of(it, frame), state=st, op=L["op"] * it.get("op", 1.), person=person if it.get("behind") else None, keep=keep if it.get("hide") else None,
-         thick=round(it.get("thick", 0) * w.px), side=it.get("side"), shadow=it.get("shadow", .38), glow=it.get("glow"), wipe=L["wipe"], sheen=sheen, offset=it.get("offset", 0))
+         thick=round(it.get("thick", 0) * w.px), side=it.get("side"), shadow=it.get("shadow", .38), glow=it.get("glow"), wipe=L["wipe"], lift=L["lift"], sheen=sheen, offset=it.get("offset", 0))
 
 
 # ---------- 版式：把好写的几行变成一个个词 ----------
@@ -702,7 +779,122 @@ def _end(it, W, H):
                "fill": it.get("fill", "#ffffff") if i == 0 else "#ffffff"}
 
 
-LAYOUT = {"stair": _stair, "stack": _stack, "cap": _cap, "card": _card, "end": _end}
+LAYOUT = {"stair": _stair, "stack": _stack, "cap": _cap, "card": _card, "end": _end, **ts.LAYOUT}
+
+
+def rule(frame, it, t, end, W, H):
+    """一条很细的线，从左画到右（海报用）。x = [左, 右]，y = 多高。"""
+    q, r = t - it.get("at", 0), it.get("to", end) - t
+    if q < 0 or r <= 0:
+        return
+    p, op = out5(q / it["sec"]) if it.get("sec") else 1., it.get("op", .8) * (min(1., r / .12) if it.get("out") == "fade" and "to" in it else 1.)
+    x0, x1, y, k = it["x"][0] * W, it["x"][1] * W, round(it["y"] * H), max(1, round(W * .0016))
+    z = frame[y:y + k, round(x0):round(x0 + (x1 - x0) * p)]
+    z[:] = np.rint(z + (pt.hexbgr(it.get("fill", "#ffffff")) - z) * op).astype(np.uint8)
+
+
+def settle(p, k, it, over=None):
+    """没有写放哪里的大字：看这组字在的那段时间，画面哪里最空就放哪里；底太亮改深色字，重点跟底下太像就推开。
+    place = head：放在头后面（自动抠人）；chest：放在胸前；split：前面那行在头后面，重点在胸前；sky、top、mid……：放那里，上下挪一点避开屋顶。写了 x、y、top、bottom、ys 就照写的，只挑颜色。逐字的 talk 会自己避开脸。
+    over = (第几秒, 到第几秒)：跨几个镜头不动的字，每个镜头都看过才决定。"""
+    ty = it.get("type")
+    if ty not in ("hero", "talk") or it.get("track") or it.get("pin"):
+        return it
+    d, (W, H) = p["shots"][k], p.get("size", [1080, 1920])
+    face = d.get("person") is True or d["_lips"]
+    where, free = it.get("place"), not any(a in it for a in ("x", "y", "top", "bottom", "ys"))
+    clean = {a: b for a, b in d.items() if not a.startswith("_") and a not in ("text", "cut", "hit", "bump", "mute", "hype")}
+    key = hashlib.md5(json.dumps(["v6", clean, d["_n"], {a: b for a, b in it.items() if a not in ("_off", "_from", "mute")}, ts.STYLES[ts.pick(it["style"])], over and [[a["src"], a.get("in"), a.get("span"), a.get("map"), a["_n"]] for a in p["shots"] if a.get("src") and a["_t"] < over[1] and a["_t"] + a["_n"] / p["fps"] > over[0]], "spot10"], ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()[:12]
+    f = p["_cache"] / f"spot-{key}.json"
+    if not f.exists():
+        s = Shot(p, k, bare=True)
+        s.come = s.leave = ("cut",) + s.come[1:]
+        a, z = float(it.get("at", 0)), min(it.get("to", s.sec), s.sec)
+        if over:
+            a, z = max(0., over[0] - d["_t"]), min(s.sec, over[1] - d["_t"])
+        js = sorted({min(s.n - 1, max(0, round(x * s.fps))) for x in (a, (a + z) / 2, z - .1)})
+        man = s.rd.kind != "grow" and (where in ("head", "chest", "split") or face and (ty == "hero" or free))
+        if man:
+            s.mats = mattes(s.rd.path, s.rd.start, s.count, p["_cache"])
+        got = [s.picture(j) for j in js]
+        s.rd.close()
+        for i in [i for i, d_ in enumerate(p["shots"]) if over and i != k and d_["_t"] < over[1] - .05 and d_["_t"] + d_["_n"] / p["fps"] > over[0] + .05]:
+            q = Shot(p, i, bare=True)
+            q.come = q.leave = ("cut",) + q.come[1:]
+            got += [q.picture(j) for j in (0, q.n // 2, max(0, q.n - 4))]
+            q.rd.close()
+        ims, who = [g[0] for g in got], np.max([g[1] for g in got], 0) if man else None
+        hds = [h for g in got if (h := head(g[1]))] if man else []
+        hd = head(got[len(got) // 2][1]) if man else None
+        if hds and max(h[1] for h in hds) - min(h[1] for h in hds) > .10 * H:      # 这几秒里人忽远忽近（素材自己推近）：照最近那一格放，不然走近了字就贴到脸上
+            hd = min(hds, key=lambda h: h[1])
+        o, st = {}, ts.STYLES[ts.pick(it["style"])]
+        bw, bh = (ts.talk_wide(it, W, H), .02) if ty == "talk" else ts.block(it, W, H)
+        x, y = ts.SPOT.get(where, (.5 if st["align"] != "left" else .085 + bw / 2, st["y"]))
+        if free and hd and (ty == "talk" or where == "chest"):       # 下巴下面一点；镜头太近、胸口太低，就放头上面
+            c = (hd[1] + 1.42 * hd[2]) / H + bh / 2
+            if ty == "talk" and c < .70:                             # 小字：从下巴下面往下找，整句落在同一种底上（一半在脖子、一半在领子，白字深字都读不到）
+                mix = lambda y_: (g := ts.ground(ims, .5, y_, bw, bh))["hi"] - g["lo"] + 260 * (y_ - c)
+                c = min(np.arange(c, min(c + .115, .71), .008), key=mix)
+            o = {"x": .5, "y": float(c if c < .71 else max(.10 + bh / 2, hd[1] / H - .03 - bh / 2))}
+        elif free and hd and where == "split" and (ys := ts.split(it, W, H, who, hd)):
+            o = {"x": .5, "ys": [round(float(v), 4) for v in ys]}
+        elif free and hd and where in ("head", "split"):
+            y_, k_ = ts.behind(it, W, H, who, hd)
+            o = {"x": .5, "y": y_, **({"behind": False} if k_ is None else {**({"size": float(it.get("size", 1.)) * k_} if k_ < 1 else {}), **({"behind": True} if where == "split" else {})})}
+            bw, bh = ts.block({**it, **o}, W, H)
+        elif free and ty == "hero" and where in (None, "auto") and not st.get("fixed") and not it.get("behind"):
+            t = label(p, d)
+            o = dict(zip("xy", ts.calm(ims, bw, bh, (x, y), who, [t[0] / W, t[1] / H, t[2] / W, t[3] / H] if t else None)))
+        elif free and ty == "hero" and where in ("sky", "top", "mid", "low") and not st.get("fixed") and not it.get("behind"):
+            o = {"y": ts.calm(ims, bw, bh, (x, y), who, near=.075)[1]}
+        X = o.get("x", it.get("x", x))
+        Y = float(np.mean(o["ys"])) if "ys" in o else o.get("y", it.get("y", it["top"] + bh / 2 if "top" in it else it["bottom"] - bh / 2 if "bottom" in it else float(np.mean(it["ys"])) if "ys" in it else y))
+        if "ys" in o:                                                # 一行在头后面、一行在胸前：只看重点那行底下
+            ki, bw, bh = ts.key_row(it, W, H)
+            Y = o["ys"][ki]
+        o |= ts.ground(ims, X, Y, bw, bh)
+        if ty == "hero" and hd and (where == "chest" or "ys" in o):  # 横过衣服和背景，一边亮一边暗：用反相，哪里都读得到
+            o["neg"] = 1 + (ki if "ys" in o else 0)
+        t = f.with_name(f"{f.stem}-{os.getpid()}.json")
+        t.write_text(json.dumps(o))
+        os.replace(t, f)
+    o = json.loads(f.read_text())
+    it = {**it, **{a: o[a] for a in ("x", "y", "ys", "size", "behind") if a in o}, "_busy": o["busy"]}
+    if o.get("neg") and "fill" not in it and "ink" not in it:
+        it["_neg"] = o["neg"]
+    if o["lum"] > (165 if ty == "talk" else 178) and (o["lo"] > 120 or ty == "talk") and "ink" not in it and "ys" not in o:         # 底很亮：白字读不到，换成接近黑的
+        it["ink"] = "#15181d"
+    st = ts.STYLES[ts.pick(it["style"])]
+    if "fill" not in it and st["fill"] == "tint" and ty == "hero":
+        ink = it.get("ink", "#ffffff")
+        it["tint"] = ts.readable(it.get("tint", st["tint"]), o, ink)
+        if it["tint"] == ink and st["gap"] < 0:                      # 两行变成同一个颜色：叠在一起就分不开，拉开一点
+            it.setdefault("gap", .08)
+    return it
+
+
+def label(p, s):
+    """这个镜头的标注（效果示意）在画面里占哪一块，像素。没有标注就是 None。"""
+    t = s.get("note", p.get("note") if s.get("ai") else None)
+    if not t:
+        return None
+    W, H = p.get("size", [1080, 1920])
+    y = note_y(p, s)
+    return round(.06 * W), round((y - .0075) * H), round(.06 * W) + _word(t, "round", 400, False, 0., None, .0098 * H, None, .92, False).w, round((y + .0075) * H)
+
+
+def note_y(p, s):
+    """标注放多高。选了字款的片，大字都在上半部，标注就放左下角（账号名和文案的上面），不会撞到。"""
+    return s.get("note_y", p.get("note_y", .778 if p.get("style") or any(q.get("type") == "poster" for q in s.get("text", [])) else .142))
+
+
+def words_of(p, k, it):
+    """一项大字 → 一个个摆好位置的词。"""
+    if it.get("type") not in LAYOUT:
+        return [it]
+    q = list(LAYOUT[it["type"]](settle(p, it.get("_from", k), it) if it["type"] in ("hero", "talk") else it, *p.get("size", [1080, 1920])))
+    return [{**w, "_off": it["_off"]} for w in q] if "_off" in it else q
 
 
 def head(m):
@@ -832,15 +1024,18 @@ class Shot:
         s.m = q[0][int(round(s.rd.start * q[1])):] if q and s.pos is not None else None
         s.acc = None
         s.come, s.leave = joint(plan, k), joint(plan, k + 1)
-        s.items = [] if bare else [{**q, "_off": it["_off"]} if "_off" in it else q for it in s.d.get("text", []) for q in (LAYOUT[it["type"]](it, s.W, s.H) if it.get("type") in LAYOUT else [it])]
-        s.mats = s.planes = None
+        s.items = [] if bare else [q for it in s.d.get("text", []) for q in words_of(plan, k, it)]
+        s.mats = s.planes = s.fore = s.near = None
         s.drift = float(s.d.get("drift", 0 if "cam" in s.d or s.d.get("_lips") or s.rd.kind == "grow" else s._drift()))
         if s.rd.kind == "vid":
             s.count = max(1, math.ceil(float(np.max(s.pos))) + 2)
-            if any(q.get("behind") or q.get("follow") or any(w.get("behind") for w in q.get("words", [])) for q in s.items) and s.d.get("person", True):
-                s.mats = mattes(s.rd.path, s.rd.start, s.count, plan["_cache"])
         else:
             s.count = 1
+        if s.rd.kind != "grow":
+            if any(q.get("behind") or q.get("follow") or any(w.get("behind") for w in q.get("words", [])) for q in s.items) and s.d.get("person", True):
+                s.mats = mattes(s.rd.path, s.rd.start, s.count, plan["_cache"])
+        if s.d.get("front") and s.items and s.rd.kind == "vid":
+            s.fore = fronts(s.rd.path, s.rd.start, s.count, plan["_cache"])
         for q in s.items:
             if (q.get("type") == "plane" or q.get("track")) and s.rd.kind == "vid" and q.get("track", True):
                 q["_H"] = s._track(q)
@@ -931,11 +1126,10 @@ class Shot:
         else:
             im = s.rd.im.copy()
         C, C1 = s.cam(j), s.cam(j + shut)
-        person = None
-        if s.mats:
-            m = [imread(s.mats / f"{i:05d}.png", 0) for i in {int(idx), math.ceil(idx)}]
-            m = [x for x in m if x is not None]
-            person = cover(np.mean(m, 0).astype(np.float32), s.W, s.H, s.d.get("crop")) / 255 if m else np.zeros((s.H, s.W), np.float32)
+        def cut(d):
+            m = [x for i in {int(idx), math.ceil(idx)} if (x := imread(d / f"{i:05d}.png", 0)) is not None]
+            return cover(np.mean(m, 0).astype(np.float32), s.W, s.H, s.d.get("crop")) / 255 if m else np.zeros((s.H, s.W), np.float32)
+        person, s.near = cut(s.mats) if s.mats else None, cut(s.fore) if s.fore else None
         if C is not None or C1 is not None:
             C, C1 = np.eye(3) if C is None else C, np.eye(3) if C1 is None else C1
             q = np.array([[[0, 0]], [[s.W, s.H]]], np.float64)
@@ -947,6 +1141,8 @@ class Shot:
                 im = cv.warpPerspective(im, C, (s.W, s.H), **{**fx.MIRROR, "flags": cv.INTER_CUBIC})
             if person is not None:
                 person = cv.warpPerspective(person, C, (s.W, s.H), flags=cv.INTER_LINEAR)
+            if s.near is not None:
+                s.near = cv.warpPerspective(s.near, C, (s.W, s.H), flags=cv.INTER_LINEAR)
         im = s.seam(im, j)
         return im, person, C if C is not None else np.eye(3), idx
 
@@ -1003,11 +1199,11 @@ class Shot:
             im = grade(im)
         if dk:
             im = (im * (1 - dk)).astype(np.uint8)
-        if s.d.get("shade"):                                         # [上边, 下边, 多暗]：字后面压一条柔的暗带，不用框
-            a, b, v = s.d["shade"]
+        if s.d.get("shade"):                                         # [上边, 下边, 多暗, 上边多软]：字后面压一条柔的暗带，不用框
+            a, b, v, soft = [*s.d["shade"], .06][:4]
             v = float(np.interp(t, [q for q, _ in v], [q for _, q in v])) if isinstance(v, list) else v       # 写成 [[秒, 多暗], …] 就会慢慢变
             y = np.arange(s.H, dtype=np.float32) / s.H
-            v = v * np.clip((y - a) / .06 + .5, 0, 1) * np.clip((b - y) / .10 + .5, 0, 1)
+            v = v * smooth_((y - a) / soft + .5) * np.clip((b - y) / .10 + .5, 0, 1)
             im = np.rint(im * (1 - cv.GaussianBlur(v[:, None], (0, 0), s.H * .015).reshape(-1, 1, 1))).astype(np.uint8)
         return im, person, C, idx
 
@@ -1018,11 +1214,24 @@ class Shot:
         t = j / s.fps
         keep = pt.sky(im) if any(q.get("hide") and life(q, t + q.get("_off", 0), s.sec + q.get("_off", 0)) for q in s.items) else None
         hd = head(person) if person is not None and any(q.get("follow") for q in s.items) else None
+        quiet, bare = [], im.copy() if s.near is not None and s.near.max() > .02 else None
+        for q in s.items:
+            if q.get("halo"):
+                s.write(im, q, t, C, idx, hd, person, keep, quiet)
+        if quiet:
+            was = im.copy() if person is not None and any(q.get("behind") for q in s.items) else None
+            pt.hush(im, quiet)
+            if was is not None:                                      # 字在人后面：人不要跟着变暗
+                m = person[..., None]
+                im[:] = np.rint(im * (1 - m) + was * m).astype(np.uint8)
         for q in s.items:
             s.write(im, q, t, C, idx, hd, person, keep)
+        if bare is not None:                                         # 叶子、柱子在字的前面
+            m = s.near[..., None]
+            im[:] = np.rint(im * (1 - m) + bare * m).astype(np.uint8)
         return im
 
-    def write(s, im, q, t, C, idx, hd=None, person=None, keep=None):
+    def write(s, im, q, t, C, idx, hd=None, person=None, keep=None, quiet=None):
         G = np.eye(3)
         if "_H" in q:                                                # 素材走到小数格，面也算到小数格
             h, i = q["_H"], min(int(idx), len(q["_H"]) - 1)
@@ -1031,9 +1240,9 @@ class Shot:
         moves = None if q.get("type") in ("plane", "route") else s.carried(q, t)
         src, t = s.rd.start + idx / s.rd.fps if s.rd.kind == "vid" else t, t + off
         ty, a, b = q.get("type"), t - q.get("at", 0), q.get("to", s.sec + off) - t
-        tear = q.get("in") == "glitch" and 0 <= a < .17 or q.get("out") == "glitch" and 0 < b < .12
+        tear = quiet is None and (q.get("in") == "glitch" and 0 <= a < .17 or q.get("out") == "glitch" and 0 < b < .12)
         old = im.copy() if tear else None
-        s._item(im, q, t, s.sec + off, C, G, hd, person, keep, src, moves)
+        s._item(im, q, t, s.sec + off, C, G, hd, person, keep, src, moves, quiet)
         if tear:                                                     # 只撕字，不撕画面
             pw = 1 - a / .17 if 0 <= a < .17 else 1 - b / .12
             d = im.astype(np.int16) - old
@@ -1041,7 +1250,7 @@ class Shot:
             e = fx.slices(np.clip(d + 128, 0, 255).astype(np.uint8), .8 * pw + .15, k, 12).astype(np.int16) - 128
             im[:] = np.clip(old + e * (1 if k % 4 else .4), 0, 255).astype(np.uint8)
 
-    def _item(s, im, q, t, end, C, Ht, hd=None, person=None, keep=None, src=0., moves=None):
+    def _item(s, im, q, t, end, C, Ht, hd=None, person=None, keep=None, src=0., moves=None, quiet=None):
         ty = q.get("type")
         if q.get("pin"):                                             # 钉在一样会动的东西上：pin = [[素材第几秒, x, y], …]
             K = np.asarray(q["pin"], np.float64)
@@ -1065,8 +1274,10 @@ class Shot:
                 put(im, {**w, "w": min(w["w"], 1) * .9}, t, end, lambda o, sc, dx, dy, sl, w=w: G @ T2(w["u"] + sl * 1.6, w["v"]) @ np.diag([w["w"] / o.ink_w, w["w"] / o.ink_w * w.get("tall", 1), 1]) @ place(o, dx, dy, scale=sc, rot=w.get("rot", 0)), s.W, s.H, person, keep, s.fps)
         elif ty == "route":
             route(im, q, t, end, C, s.W, s.H, Ht)
+        elif ty == "rule":
+            rule(im, q, t, end, s.W, s.H)
         else:
-            put(im, q, t, end, s._flat(q, hd, C @ Ht if q.get("track") else None), s.W, s.H, person, keep, s.fps, moves)
+            put(im, q, t, end, s._flat(q, hd, C @ Ht if q.get("track") else None), s.W, s.H, person, keep, s.fps, moves, quiet)
 
     def _flat(s, q, hd, G=None):
         ox = oy = 0.
@@ -1139,17 +1350,43 @@ class Shot:
         for h in s.p["_hits"]:
             if -1e-6 <= g - h["t"] < .56:
                 im = fx.hit(im, g - h["t"], s.fps, h.get("power", 1.), h.get("glitch", 1.), h.get("light", 1.), int(h["t"] * 100))
+        now = [(x["power"], g - x["t"]) for x in s.p.get("_kicks", []) if -1e-6 <= g - x["t"] < 1.3]
+        if now:                                                      # 大字落地，画面跟着轻轻沉一下
+            sink = lambda e: (sum(.03 * v * math.exp(-(q + e) / .12) for v, q in now), sum(.038 * v * ts.bounce(q + e) for v, q in now))
+            im = fx.nod(im, sink(0.), sink(one))
+        if s.d.get("band"):                                          # 上下两条黑边，中间一条横的画面：[[秒, 占画面高几成], …]
+            b = s.d["band"]
+            b = float(b) if isinstance(b, (int, float)) else ease_keys(t, b)
+            y = round(s.H * (1 - b) / 2)
+            if y > 0:
+                im[:y] = im[s.H - y:] = pt.hexbgr(s.d.get("band_color", "#000000")).astype(np.uint8)
         for q in s.p.get("_over", []):
             if q["_a"] <= g < q["_b"]:
+                quiet = []
+                for w in q["_items"]:
+                    if w.get("halo"):
+                        s._item(im, w, g - q["_a"], q["_b"] - q["_a"], np.eye(3), np.eye(3), quiet=quiet)
+                pt.hush(im, quiet)
                 for w in q["_items"]:
                     s._item(im, w, g - q["_a"], q["_b"] - q["_a"], np.eye(3), np.eye(3))
         note = s.d.get("note", s.p.get("note") if s.d.get("ai") else None)
         if note:
             w = _word(note, "round", 400, False, 0., None, .0098 * s.H, None, .92, False)
-            y = round(s.d.get("note_y", s.p.get("note_y", .142)) * s.H)
+            y = round(note_y(s.p, s.d) * s.H)
             light = im[y - 14:y + 14, round(.06 * s.W):round(.06 * s.W) + w.w].mean() > 165      # 底太亮就改深色字，一定要看得到
             draw(im, w, place(w, .06 * s.W, y, anchor="l"), ("solid", "#1d2733" if light else "#ffffff"), op=.88, shadow=0 if light else .8)
         return im
+
+
+smooth_ = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))
+
+
+def ease_keys(t, keys):
+    """[[秒, 值], …]，中间慢—快—慢。"""
+    for (a, u), (b, v) in zip(keys, keys[1:]):
+        if t < b:
+            return u + (v - u) * smooth((t - a) / max(1e-6, b - a))
+    return keys[-1][1]
 
 
 LUT = np.clip(255 * (np.linspace(0, 1, 256) + .045 * np.sin(2 * np.pi * (np.linspace(0, 1, 256) - .5))), 0, 255).astype(np.uint8)
@@ -1176,6 +1413,11 @@ def load(path):
     p.setdefault("note", "效果示意  Artist's impression")               # 生成的画面一定有标注，忘了写也有
     beat = p["_beat"] = 60 / p.get("bpm", 125)
     t = 0
+    snd = p.setdefault("sound", {})                                     # 只写档名也收：{"music": "歌.mp3", "voice": "旁白.mp3"}
+    if isinstance(snd.get("music"), str):
+        snd["music"] = {"src": snd["music"]}
+    said = snd.get("voice") or []
+    snd["voice"] = [{"src": v, "at": 0} if isinstance(v, str) else v for v in ([said] if isinstance(said, (str, dict)) else said)]
     lips = {(v["at"][0], v["src"]) for v in p.get("sound", {}).get("voice", []) if isinstance(v.get("at"), list)}
 
     def on(q):                                                          # on = 第几拍落地：字要早一点点开始，落地那一刻才会在拍子上
@@ -1187,6 +1429,7 @@ def load(path):
         elif isinstance(q, list):
             for v in q:
                 on(v)
+    ts.ready(p)                                                         # 字款、颜色先填好；这几种的 on 自己算
     on([s.get("text", []) for s in p["shots"]] + [p.get("over", [])])
     p["_hits"] = []
     for i, s in enumerate(p["shots"]):
@@ -1205,10 +1448,10 @@ def load(path):
             s["_bump"] = [k * beat for k in range(int(sec / beat + .01))] if s["bump"] is True else [k * beat for k in s["bump"]]
             if s.get("cut") == "join":                                 # 看不见的接点那一下不顶，不然像镜头抖了一下
                 s["_bump"] = [x for x in s["_bump"] if x > .1]
-    for a, b in zip(p["shots"], p["shots"][1:]):                        # to 写得比镜头长、后面又是看不见的接：字接着留在下一个镜头
+    for i, (a, b) in enumerate(zip(p["shots"], p["shots"][1:])):        # to 写得比镜头长、后面又是看不见的接：字接着留在下一个镜头
         if fx.name_of(b.get("cut", "cut")) == "join":
             sec = a["_n"] / p["fps"]
-            b["text"] = [{**q, "_off": q.get("_off", 0) + sec} for q in a.get("text", []) if float(q.get("to", 0)) - q.get("_off", 0) > sec + .01] + b.get("text", [])
+            b["text"] = [{**q, "_off": q.get("_off", 0) + sec, "_from": q.get("_from", i)} for q in a.get("text", []) if float(q.get("to", 0)) - q.get("_off", 0) > sec + .01] + b.get("text", [])
     p["_total"] = round(t * p["fps"])
     ids = {s.get("id", str(i)): s for i, s in enumerate(p["shots"])}
     p["_ids"] = ids
@@ -1217,9 +1460,12 @@ def load(path):
     for o in p.get("over", []):
         a = ids[o["from"]]["_t"] + o.get("at", 0)
         z = ids[o["until"]]
-        o = {k: v for k, v in o.items() if k not in ("at", "to")}
+        o, b = {k: v for k, v in o.items() if k not in ("at", "to")}, z["_t"] + z["_n"] / p["fps"] + o.get("end", 0)
+        if o.get("type") == "hero" and o.get("place") not in ("head", "chest", "split"):
+            o = settle(p, [s.get("id", str(i)) for i, s in enumerate(p["shots"])].index(o["from"]), o, (a, b))
         items = LAYOUT[o["type"]](o, W, H) if o.get("type") in LAYOUT else [o]
-        p["_over"].append({"_a": a, "_b": z["_t"] + z["_n"] / p["fps"] + o.get("end", 0), "_items": list(items)})
+        p["_over"].append({"_a": a, "_b": b, "_items": list(items)})
+    p["_kicks"] = ts.kicks(p)
     return p
 
 
@@ -1262,10 +1508,11 @@ def seg_key(p, k):
     a, b = s["_t"], s["_t"] + s["_n"] / p["fps"]
     wide = any(str(q.get("cut", "")).startswith(("wipe", "whip", "go")) for q in S[k:k + 2])                                # 这几种接法会看到隔壁镜头的字
     side = lambda i: {**{x: y for x, y in clean(S[i]).items() if x != "text" or wide}, "n": S[i]["_n"]} if 0 <= i < len(S) else None       # 接点要看前后两个镜头自己怎么走
-    near = [clean(s), s["_n"], s["_lips"], side(k - 1), side(k + 1), [round(h["t"] - a, 3) for h in p["_hits"] if a - .6 < h["t"] < b]]
+    near = [clean(s), s["_n"], s["_lips"], side(k - 1), side(k + 1), [round(h["t"] - a, 3) for h in p["_hits"] if a - .6 < h["t"] < b],
+            [[round(h["t"] - a, 3), h["power"]] for h in p["_kicks"] if a - 1.3 < h["t"] < b]]
     over = [[round(q["_a"] - a, 3), round(q["_b"] - a, 3), q["_items"]] for q in p["_over"] if q["_a"] < b and q["_b"] > a]
     text = json.dumps([near, over, p["fps"], p.get("size"), p.get("note"), p.get("note_y"), bool(k)], ensure_ascii=False, sort_keys=True, default=str)
-    used = [p["_base"] / f for f in sorted(set(re.findall(r'"([^"]+\.(?:jpg|jpeg|png|webp|mp4|mov|m4v))"', text, re.I)))] + [HERE / n for n in ("film.py", "property_type.py", "effects.py", "motion.py")]
+    used = [p["_base"] / f for f in sorted(set(re.findall(r'"([^"]+\.(?:jpg|jpeg|png|webp|mp4|mov|m4v))"', text, re.I)))] + [HERE / n for n in ("film.py", "property_type.py", "type_styles.py", "effects.py", "motion.py")]
     return hashlib.md5((text + "".join(f"{f.name}{f.stat().st_size}{f.stat().st_mtime_ns}" for f in used if f.exists())).encode()).hexdigest()[:14]
 
 

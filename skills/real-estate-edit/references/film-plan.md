@@ -1,6 +1,6 @@
 # plan.json 每一栏怎么写
 
-`film.py` 照一张 `plan.json` 出整支片。先复制 [plan-example.json](../assets/plan-example.json) 来改，不要从零写。版式的例子在 [hero-layouts.md](hero-layouts.md)，转场在 [camera-moves.md](camera-moves.md)。
+`film.py` 照一张 `plan.json` 出整支片。先复制 [plan-example-clean.json](../assets/plan-example-clean.json) 来改，不要从零写。大字的写法在 [type-styles.md](type-styles.md)，热闹款的版式在 [hero-layouts.md](hero-layouts.md)，转场在 [camera-moves.md](camera-moves.md)。
 
 ```bash
 python3 "<本技能目录>/scripts/film.py" plan.json --sheet 总览.jpg          # 每个镜头头中尾，先看这个
@@ -23,6 +23,9 @@ python3 "<本技能目录>/scripts/check_film.py" plan.json 片.mp4 --facts 事�
 | `base` | 素材文件夹，相对 plan.json |
 | `note` `note_y` | 生成画面的标注，预设「效果示意  Artist's impression」。英文片写 `"Artist's impression"`。`note_y` 是它的高度，预设 0.142，大字要放高一点就写 0.122。叠到大字，`check_film.py` 会报 |
 | `ban` | 不可以出现的字，例如 `["项目名", "发展商名", "agent 名"]`。检查时会查大字、口播、标注；Mac 上还会每 0.2 秒读一次画面里原本印着的字（招牌、地图、楼顶，要装过 Xcode 命令行工具）。只有图案的 logo 机器认不出，要自己看 |
+| `style` | 整支片用哪一款字：`留白` `换体` `海报` `老电影` `细重` `窄高` `空心` `口播`，见 [type-styles.md](type-styles.md)。写了它，标注会自己搬去下面，把天空让给大字 |
+| `tint` | 那一款字的强调色，例如 `"#ecd9bd"`。不写就用那一款原本的 |
+| `kick` | 大字落地时画面抖多重，预设 1。要重一点写 1.4，不要抖写 0 |
 | `shots` `over` `sound` | 镜头、跨镜头的东西、声音 |
 
 ## 镜头 `shots`
@@ -51,11 +54,24 @@ python3 "<本技能目录>/scripts/check_film.py" plan.json 片.mp4 --facts 事�
 | `shade` | `[上边, 下边, 多暗]`，例如 `[0.12, 0.30, 0.22]`：只在字后面压一条柔的暗带，代替框。画面亮、字读不到时用这个，不要整张压暗 |
 | `ai` | `true` = 生成的画面，自动印标注 |
 | `note` | 这个镜头自己的标注，例如「位置示意，不按比例」「示范单位实拍」 |
+| `style` | 只有这个镜头换另一款字，例如开场和片尾用 `海报`。一支片最多两款 |
+| `band` | 上下留黑边、画面变横的老电影样子：`0.78` 就是画面高度剩 78%。`band_color` 换黑边颜色 |
 | `hype` | 0 讲话、1 鼓全开。hype 镜头里有人讲话的话，那几秒鼓会自己退下去 |
 | `text` | 这个镜头的字 |
+| `front` | `true` = 有叶子、柱子从镜头前面扫过去，字会躲到它后面，不会浮在上面。只认颜色暗、又跑得比后面快的东西 |
 | `blur` `grade` `mute` `person` | 模糊、统一调色（预设开）、不要转场声、有没有人要抠。有人站在字旁边但字不用躲到后面，写 `"person": false` 省时间 |
 
 ## 字 `text`
+
+**先用这三种，它们会自己排版、自己找空的地方、自己配音效**（写法和图在 [type-styles.md](type-styles.md)）：
+
+| `type` | 做什么 | 最常写的栏 |
+|---|---|---|
+| `hero` | 一组大字，2–3 行 | `lines`（重点那行写 `*…*`，附注写 `~…`）、`on` 或 `at`、`to`、`place` |
+| `poster` | 一整张电影海报 | `title` `pre` `top` `left` `right` `foot`、`still`、`behind` |
+| `talk` | 讲到哪个词出哪个词的小字 | `words`：`[[秒, "词"], …]`、`y` |
+
+下面是自己一个字一个字摆的写法，热闹款才需要。
 
 一个词：`t`（或 `count`）、`font`（`round` `cond` `serif` `didone` `smile`，或自己品牌字体的档案位置）、`wght` 100–900、`it` 斜体、`w` 或 `cap` 定大小、`x` `y` 位置、`anchor` `l` `c` `r`、`rot` 角度、`spacing` 字距。
 
@@ -78,7 +94,7 @@ python3 "<本技能目录>/scripts/check_film.py" plan.json 片.mp4 --facts 事�
 
 ## 跨镜头 `over`
 
-`from` 从哪个镜头、`at` 那个镜头的第几秒开始、`until` 到哪个镜头结束，其他跟 `text` 一样。资料卡、会跑的层数、「画面换字不换」都放这里。
+`from` 从哪个镜头、`at` 那个镜头的第几秒开始、`until` 到哪个镜头结束，`end` 在结束的地方加减几秒（`-0.5` 是早半秒收）。其他跟 `text` 一样，`hero` 也可以放，脚本会找一个几个镜头都空的位置。资料卡、会跑的层数、「画面换字不换」都放这里。
 
 ## 声音 `sound`
 
@@ -92,7 +108,8 @@ python3 "<本技能目录>/scripts/check_film.py" plan.json 片.mp4 --facts 事�
  "sfx": [{"at": ["名字", 0.1], "role": "boom"}]}
 ```
 
-- 音效会自己配：转场对准切点，大字出来同一格响，数字跑的时候滴滴响，太挤的会拿掉。`sfx_dir` 放剪映下载的 `lg-` 音效最好；不写就用 video-craft 自带的；没有装 video-craft，就用这里自己合成的。
+- 配乐用 studio 的 AI Music（Suno），六种味道和音效的规矩看 [music.md](music.md)。
+- 音效会自己配：转场对准切点，大字落地同一格响、前面垫一口气，数字跑的时候滴滴响，太挤的会拿掉。`sfx_dir` 放剪映下载的 `lg-` 音效最好；不写就用 video-craft 自带的；没有装 video-craft，就用这里自己合成的。
 - `say` 一定要写讲了什么。检查的时候靠它对数字和错别字。
 - 人出现在画面里讲话：画面的 `in` 和声音的 `in` 要一样，镜头不可以变速。
 - 每个录音档会先调到一样响，音乐再压到比人声小 13 dB，hype 段放开。渲完会印两个数字。平常讲话：音乐小 11–16 dB 刚好，少过 11 听不清，大过 16 没有气氛，改 `music` 的 `db_talk`。hype 里讲话：小 4–9 dB 刚好，鼓要听得到，改 `db_over`。

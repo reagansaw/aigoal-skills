@@ -1,5 +1,7 @@
 # Hero Text 与 Negative Hero Text
 
+排楼盘片的大字，先去 [type-styles.md](type-styles.md) 挑一款整套的字。`film.py` 里要反相，写 `"fill": "neg"` 就好。这一份讲的是层级怎样定、反相的原理，还有接 HTML 工程的做法。
+
 ## 定层级再定材质
 
 需要 V2 的动态彩色字，先读 [彩色反相与字形合成](v2.md)。下方 HTML 模块的 negative 是白字 Difference，彩色映射要另外合成。

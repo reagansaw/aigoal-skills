@@ -299,7 +299,7 @@ def judge(v, c, fps, kind=None, hit=False):
     at = lambda i: float(np.median(v[max(0, min(len(v) - 1, round(i))):max(0, min(len(v) - 1, round(i))) + 1])) if 0 <= round(i) < len(v) else 0.
     pre, post = [at(c - 2 - i * k) for i in range(12)], [at(c + i * k) for i in range(16)]         # pre[0] = 刀前最后一格
     a, b = max(pre[:2]), max(post[:2])
-    if kind == "join":
+    if kind == "join" and not hit:                                        # 接点上写了重击的，那一格本来就要跳一下，往下算重击
         r = (a + .15) / (b + .15)
         return "看不见的接", "✓" if .33 < r < 3 else "✗", "" if .33 < r < 3 else f"接的那一刻速度从 {a:.1f} 变成 {b:.1f}：两边的头尾留一样的速度（ramp fly 的 peak 移一点，或改 map）", pre, post
     if hit or kind in ("slam", "flash"):
@@ -322,7 +322,7 @@ def judge(v, c, fps, kind=None, hit=False):
 
 def film_report(film, plan=None, song=None):
     v, dif, fps, way = film_curve(film)
-    kinds, hits, p = {}, [], None
+    kinds, hits, shook, p = {}, [], [], None
     if plan:
         import film as fm
         import effects as fx
@@ -331,6 +331,7 @@ def film_report(film, plan=None, song=None):
         kinds = {c: fx.name_of(s.get("cut", "cut")) for c, s in zip(cs, p["shots"][1:])}
         names = {c: s.get("id", "") for c, s in zip(cs, p["shots"][1:])}
         hits = [h["t"] for h in p["_hits"]]
+        shook = hits + [h["t"] for h in p.get("_kicks", [])]              # 重击、大字落地以后画面会上下荡，那不是镜头转弯
     else:
         cs, names = find_cuts(dif), {}
     beats = strong = None
@@ -348,7 +349,7 @@ def film_report(film, plan=None, song=None):
         if not 3 < c < len(v) - 3:
             continue
         kind, ok, why, a, b = judge(v, c, fps, kinds.get(c), any(abs(h - c / fps) < .05 for h in hits))
-        if kind == "看不见的接" and swerve(way, c):
+        if kind == "看不见的接" and swerve(way, c) and not any(-.1 < c / fps - h < .7 for h in shook):
             ok, why = "✗", swerve(way, c)
         n[kind] += 1
         d = near(c / fps, beats)

@@ -48,7 +48,7 @@ AIGOAL 学员用的 Claude skills。装好之后，在 Claude 里打 `/` 选，�
 | `aigoal-studio` | studio.aigoal.ai 的做法：问清楚、写提示词、搭画布、放素材、检查、交链接；你叫它跑它才跑，跑之前先讲多少点 | 「搭画布」「帮我跑这几格」 |
 | `car-edit` | 给实车照片，做新场景图、图生视频、Studio AI Music 原创配乐、渐入、双向车身遮挡和卡点剪辑。马来西亚车检查右舵 | 「用这几张车照做一支 Hype Reel，配乐和剪辑一起做」 |
 | `product-hands` | 好物手持片：贴 Shopee / Lazada / Amazon 商品 link 抓产品影片（插件装一次），或给几张真产品照片，做一支约 10 秒、只露手不露脸的带货短片（打开、倒进去、收纳、冲洗），也做一次几样和空房间布置。一镜一张图再变影片，分清哪几镜要实拍、哪几镜可以用 AI | 「帮我做这个产品的好物片」「不露脸带货」「产品照片变影片」 |
-| `real-estate-edit` | 楼盘片。给照片、效果图、brochure，就做到一支竖屏片：开场大字、空地起楼、hype、位置、进屋、设施、叫人留言。镜头一站接一站飞过去，画面、大字、旁白踩在鼓上，重击带 shake 和 glitch。缺的画面用 studio 生成，而且照着要剪的运镜去生成（飞去下一站、从门外走进房间、楼一路长上去）。剪完会量每一刀顺不顺。也拆参考片、排拍摄表、剪走拍和航拍、只做大字或转场 | 「帮我做这个盘，素材在这个文件夹」「楼还没建好，做起楼的画面」「运镜不够顺，帮我重剪」「帮我把这个楼盘排成 60 秒带看」 |
+| `real-estate-edit` | 楼盘片。给照片、效果图、brochure，就做到一支竖屏片：开场大字、空地起楼、hype、位置、进屋、设施、叫人留言。开头有 12 种、字有 8 款（留白、优雅都有），先给你看图挑，整支片只用一款字；字出来带一点 zoom、一点 shake 和音效。配乐用 Studio 的 AI Music（就是 Suno）。镜头一站接一站飞过去，画面、大字、旁白踩在鼓上。缺的画面用 studio 生成，而且照着要剪的运镜去生成（飞去下一站、从门外走进房间、楼一路长上去）。剪完会量每一刀顺不顺、字读不读得到。也做坐着讲的 AI 数字人 podcast，也拆参考片、排拍摄表、剪走拍和航拍、只做大字或转场 | 「帮我做这个盘，素材在这个文件夹」「开头第 5 种，字用留白，歌用酷」「字不够高级，帮我换优雅一点」「楼还没建好，做起楼的画面」「运镜不够顺，帮我重剪」 |
 | `drama-edit` | 把 AI 生成的片段剪成一支：逐格找下刀的位置、检查接点、对声音、铺音乐，出成片或剪映草稿 | 「接起来看看」「粗剪」 |
 | `read-data` | 看数据：贴上你的片或广告的数字，算出哪一支有用、哪一支该停、下一支拍什么 | 「帮我看数据」「这支广告要不要停」 |
 | `ip-check` | 安装检查：skills、工具、studio 钥匙一样一样查 | 「帮我检查装好了没有」 |
@@ -94,7 +94,9 @@ AIGOAL 学员用的 Claude skills。装好之后，在 Claude 里打 `/` 选，�
 
 `car-edit` 需要 Studio API Key、生成点数、Python 3.11+、FFmpeg 与 ffprobe。首次由助手按[自动执行说明](skills/car-edit/references/auto.md)准备环境并确认预算。之后提供车照就可以开工。
 
-`real-estate-edit` 只排拍摄表时不用装工具。做整支片要 ffmpeg 和 Python 的 `numpy`、`opencv-python-headless`、`pillow`，Claude 会在你的项目里自己装。大字用的字体已经附带。要生成画面才需要 Studio 钥匙和点数，动手前会先报点数。请准备自己的楼盘资料、现状画面和获准使用的效果图。
+`real-estate-edit` 只排拍摄表时不用装工具。做整支片要 ffmpeg 和 Python 的 `numpy`、`opencv-python-headless`、`pillow`，Claude 会在你的项目里自己装。大字用的字体已经附带。要生成画面或配乐才需要 Studio 钥匙和点数，动手前会先报点数。请准备自己的楼盘资料、现状画面和获准使用的效果图。
+
+动手前先挑两样：[十二种开头](skills/real-estate-edit/assets/openings.jpg)和[八款字](skills/real-estate-edit/assets/type-styles.jpg)。不会挑就说「你帮我挑」。
 
 要用 V2 剪法，可以说「用 real-estate-edit 做快节奏带看，彩色大字跟着背景变，脚步接航拍，户型图推入房间」。[V2 合成说明](skills/real-estate-edit/references/v2.md)里有配色和转场参数。只有使用这套 Python 合成函数时才需要 NumPy 和 OpenCV。
 

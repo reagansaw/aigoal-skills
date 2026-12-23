@@ -48,13 +48,17 @@ python3 "<本技能目录>/scripts/intake.py" gaps 清点/清点.json
 - brochure 说法和 agent 说法不一样，问用户用哪一个。用户已经讲了就照用户的，交片时把官方那个数字写出来，提醒他一次。
 - brochure 最后一页的小字也要读：广告准证号码、有效日期、最低和最高价钱都在那里。
 
-## 3 定一句话
+## 3 定一句话、挑字款、做歌
 
 问用户「这个盘哪一样是别人没有的」，再看照片里拍不拍得到。照 [order.md](order.md) 的句型写开场和重点句，然后排段落时间。先给用户看一张表就好：
 
 `第几秒 · 歌到哪里 · 画面 · 讲什么 · 大字 · 素材从哪里来（真的 / 照片变影片 / 生成）`
 
-**先有歌，才排镜头。** 用 `beat.py` 量好小节线和「整个打下来」那一下在第几秒，名字放在那一下，其他每一站放在一条小节线上。没有歌就先用 `studio_property.py music` 做一首，0.37 点。为什么看 [cuts.md](cuts.md)。
+**挑字款。** 把 [字款一览](../assets/type-styles.jpg) 传给用户，请他挑一款；他没有意见就用「留白」。一支片只用一款，写在 `plan.json` 最外层的 `style`。细节看 [type-styles.md](type-styles.md)。
+
+**挑开头。** 同时把 [开头一览](../assets/openings.jpg) 传给用户，十二种挑一种，照手上有什么素材来挑：[openings.md](openings.md)。用户说过「不是我要的」「不够高级」，多数是字的问题，回来这里换一款，不要在原来那款上面加特效。
+
+**先有歌，才排镜头。** 歌用 studio 的 AI Music（Suno），照字款配一种味道，0.37 点两个版本：`studio_property.py music 素材单.json 酷 --go`。用 `beat.py` 量好小节线和「整个打下来」那一下在第几秒，名字放在那一下，其他每一站放在一条小节线上。看 [music.md](music.md) 和 [cuts.md](cuts.md)。
 
 表后面用白话讲一次整支片。用户点头再动手生成。用户说「一路做到底」就不用等。
 
@@ -82,13 +86,13 @@ python3 "<本技能目录>/scripts/intake.py" wipe 鸟瞰图.jpg 鸟瞰图-干�
 
 ## 5 剪
 
-1. 复制一份范例到素材旁边，换档名、换字，把【】全部换掉。有 `fly` 素材、要卡点：[plan-example-fly.json](../assets/plan-example-fly.json)（60 秒，一站一小节）。只有照片和裁两次的素材：[plan-example.json](../assets/plan-example.json)（50 秒）。两份都是做过的片原本的时间。
+1. 复制一份范例到素材旁边，换档名、换字，把【】全部换掉。先用 [plan-example-clean.json](../assets/plan-example-clean.json)（68 秒，留白款，字少）。要热闹、开卖：[plan-example-fly.json](../assets/plan-example-fly.json)（60 秒，一站一小节）。只有照片和裁两次的素材：[plan-example.json](../assets/plan-example.json)（50 秒，换成八款字的写法就是把 `text` 改成 `hero`）。都是做过的片原本的时间。
 2. 口播一句一句填进 `sound.voice`，`in` `to` 用 `../video-craft/tools/audio/transcribe.py` 的时间，切在没有声音的地方。没有装 video-craft，就用别的听写工具，或者请用户讲每一句从第几秒到第几秒。切错了不用怕，渲完会自己报哪一句切在声音中间、该改成第几秒。
 3. `beat.py 歌.mp3` 量几拍，填 `bpm`。镜头排好以后跑 `beat.py 歌.mp3 --plan plan.json --drop 名字那个镜头的 id`，把印出来的 `arrange` 贴进去，鼓就会刚好在名字那一格打下来。
-4. `film.py --sheet` 看全片，`--still` 看每组大字。
+4. `film.py --sheet` 看全片，`--still` 看每组大字。旁边够不够空、跟底下分不分得开、半秒读不读得完，这时候就要改好。
 5. **先出小样**：`film.py plan.json --draft --out 小样.mp4`，再 `motion.py --film 小样.mp4 --plan plan.json`，它会讲哪一刀像急刹车、哪一刀没踩到拍子。改到全部 ✓，才渲全尺寸。通常要三四轮。
 
-每一栏怎么写看 [film-plan.md](film-plan.md)，版式看 [hero-layouts.md](hero-layouts.md)。
+每一栏怎么写看 [film-plan.md](film-plan.md)，字看 [type-styles.md](type-styles.md)，热闹款的版式看 [hero-layouts.md](hero-layouts.md)。
 
 ## 6 检查
 

@@ -259,6 +259,17 @@ def hit(im, t, fps, power=1., glitch=1., light=1., seed=0):
     return bright(im, .42 * light * math.exp(-t / .075))
 
 
+def nod(im, now, nxt):
+    """大字落地，整个画面往下沉一点点再弹回来。now、nxt = 这一格、下一格的 (放大几成, 往下几个画面高)。只有上下，不左右乱抖。"""
+    H, W = im.shape[:2]
+    if abs(now[1]) * H < .25 and now[0] < 2e-4:
+        return im
+    if abs(nxt[1] - now[1]) * H > 3:                      # 走得快才糊
+        return move(im, (math.log1p(now[0]) * K, 0, 0, now[1] * H / W), (math.log1p(nxt[0]) * K, 0, 0, nxt[1] * H / W), shutter=.6)
+    z = 1 + now[0]
+    return cv.warpAffine(im, np.float64([[z, 0, W / 2 * (1 - z)], [0, z, H / 2 * (1 - z) + now[1] * H]]), (W, H), flags=cv.INTER_CUBIC, borderMode=cv.BORDER_REFLECT_101)
+
+
 def slam_out(t):
     """重击之前 t 秒推近了多少（放大那一栏）。"""
     return .225 * float(np.interp(1 - t / .30, np.linspace(0, 1, len(SLAM)), SLAM)) if t < .30 else 0.

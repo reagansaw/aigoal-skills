@@ -2,6 +2,35 @@
 
 只学做法：镜头怎样走、怎样接、字什么时候落地。不搬人家的画面、台词、价钱、项目资料、人。新的放前面。
 
+## 2026-12-24 · 学字体、留白、优雅、podcast
+
+这次只看三样：字用哪一种、放哪里、几时有字几时没有。整理好的做法在 [type-styles.md](type-styles.md)、[music.md](music.md)、[podcast-ip.md](podcast-ip.md)。只学做法，人家的脸、名字、台词、项目资料都不搬。
+
+**共同的规律：一支片一套字、一种颜色；一句话只有一个词不一样；没有人讲话的时候没有字；大字集中在头 5–12 秒，之后六到九成时间是干净的画面。**
+
+| 片 | 学哪一款 | 最值得看的 |
+|---|---|---|
+| [DJ72tcDvkoa](https://www.instagram.com/reel/DJ72tcDvkoa/) | 留白 | 一大片蓝天只有三行字：小而粗、大而极细、小而粗。价钱顺着屋檐斜着放 |
+| [DbLDJGzRNLv](https://www.instagram.com/reel/DbLDJGzRNLv/) | 留白 | 2.5 秒航拍，一个数字加一个单位放在树林上面，底下的小字一直换；5 秒地名贴着屋顶的斜面 |
+| [DfzaFE1xv02](https://www.instagram.com/reel/DfzaFE1xv02/) | 留白、换体 | 0.1 秒就有一个词在头后面，胸前一次换一个词；4.75 秒整个打下来那格白闪；31.5 秒三行字立在路上，镜头从中间飞过去 |
+| [DdGs8HcRd6j](https://www.instagram.com/reel/DdGs8HcRd6j/) | 换体、细重 | 每句只有一个词重；17 秒三个词换三个地方；50.1 秒整首歌停一秒，门一开打回来 |
+| [DgXXsOJRs8c](https://www.instagram.com/reel/DgXXsOJRs8c/) | 细重 | 两分钟只有五组大字；讲话时音乐压得很低，讲完一个字就打回来 |
+| [DcI2sUKxktO](https://www.instagram.com/reel/DcI2sUKxktO/) | 细重、空心 | 头后面细、胸前粗，下一句倒过来，所以不闷；霓虹字先不亮，闪一下才亮，全片只用一次 |
+| [Dg5E4GxRsCW](https://www.instagram.com/reel/Dg5E4GxRsCW/) | 换体 | 每句白字里只有一个词是斜体衬线，颜色从墙上取；整组往右甩走，下一组从左进来 |
+| [DfXHdL5R-qi](https://www.instagram.com/reel/DfXHdL5R-qi/) | 换体 | 字的红色跟衣服一样；地名坐在屋脊上面的空天里；进屋以后一个字都没有 |
+| [DhOTKjWh9pu](https://www.instagram.com/reel/DhOTKjWh9pu/) | 海报 | 第一格整张海报就站好，八秒不动，只有人在里面动，人挡住大名；头四秒没有音乐 |
+| [Dezo4IxqPRi](https://www.instagram.com/reel/Dezo4IxqPRi/) | 老电影 | 两行一样大的奶油色大写，字不动，后面的画面换三个 |
+| [DVrNL3Mkf_S](https://www.instagram.com/reel/DVrNL3Mkf_S/) | 细重 | 字贴着空间跟镜头走；一个词一个镜头连四个；8–40 秒一个字都没有 |
+| [Dc3Oqg_hGGR](https://www.instagram.com/reel/Dc3Oqg_hGGR/) | 窄高 | 头九秒一个字都没有；9.4 秒两个大字站在屋顶后面，占画面七成宽；11 秒音乐停、画面变黑白，再亮起来已经是晚上 |
+| [DN6lUNIjsGc](https://www.instagram.com/reel/DN6lUNIjsGc/) | 换体 | 讲到晚上那一格，天黑灯亮，字留在原地；最后四行小字放在一面黑墙上 |
+| [DItuhXIxKgG](https://www.instagram.com/reel/DItuhXIxKgG/) | 空心 | 屋顶上的字白天是立体的，天一黑变成红色霓虹灯，照红整条车道 |
+| [DYA3T5jysDC](https://www.instagram.com/reel/DYA3T5jysDC/) | 换体 | 一行细字里只有一个词变粗，下面一个大的斜体衬线叠上去 |
+| [DWyR6r_k-nK](https://www.instagram.com/reel/DWyR6r_k-nK/) | 窄高 | 两组字左右对称，两行同宽，三行靠边对齐 |
+| [DZdW1CByARQ](https://www.instagram.com/reel/DZdW1CByARQ/) | 每一款都用 | 落地怎样荡：随机、左右、模糊全部关掉，只留上下 |
+| [DgfMBIvxRn6](https://www.instagram.com/reel/DgfMBIvxRn6/)、[DgFW7s_RFlj](https://www.instagram.com/reel/DgFW7s_RFlj/)、[Df4i9u2RRnq](https://www.instagram.com/reel/Df4i9u2RRnq/) | 口播 | 一台机、纯色墙。叠一团大字，再回到小字，一半一半；上面固定、胸前一直换；同一个句型重复三次 |
+| [DhGC_iFRy5i](https://www.instagram.com/reel/DhGC_iFRy5i/) | 换体 | 两个人对谈：头后面细斜体衬线，小字跟着讲话的人换颜色 |
+| [DcZonrtuORg](https://www.instagram.com/reel/DcZonrtuORg/)、[DNlQdltuLkz](https://www.instagram.com/reel/DNlQdltuLkz/) | 没有字 | 第一支每一两秒整首歌停一下再砸回来，一砸一个镜头；第二支看得到剪辑线：一首歌，底下叠了十条左右的音效 |
+
 ## 2026-12-23 · 指定的 13 支，学运镜和卡点
 
 全部逐格看完，镜头速度和音乐的鼓都用同一把尺量过（音乐是量波形，没有用耳朵听）。共同的规律写在 [camera-moves.md](camera-moves.md) 和 [cuts.md](cuts.md)，这里记哪一支看哪几秒。

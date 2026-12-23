@@ -14,14 +14,31 @@ ROLES = {
     "hit": ["lg-dong2.", "lg-peng.", "hit.", "thud."], "slide": ["lg-sou2.", "lg-hu.", "swish."], "type": ["lg-dazi.", "lg-type.", "tap."], "pop": ["lg-pop.", "lg-bubble.", "lg-click.", "pop."],
     "tick": ["lg-tick.", "lg-gameclick.", "tick."], "ding": ["lg-ding3.", "lg-ding.", "lg-dingding.", "ding."], "scan": ["lg-scan.", "lg-techshow.", "sweep_light."], "shine": ["lg-magic.", "lg-fairy.", "lg-chime.", "shimmer."],
     "build": ["lg-heavy.", "lg-clang.", "stamp."], "glitch": ["lg-glitch.", "glitch."], "rise": ["riser.", "whoosh_up."], "fly": ["lg-hu2.", "whoosh_long.", "lg-whoosh."],
+    # 字款自己配的：轻轻放下、扎实一下、很深一声、灯管亮、字甩进来、很轻一点、前面那一口气
+    "land": ["lg-impact-light.", "lg-dong2.", "thud."], "punch": ["lg-stamp.", "lg-fist.", "punch."], "deep": ["lg-filmdong.", "lg-dong-film.", "suspense_hit."], "neon": ["lg-scan.", "lg-techshow.", "sweep_light."],
+    "swish": ["lg-sou.", "lg-shua.", "swish."], "tap": ["lg-click.", "lg-gameclick.", "tap."], "air": ["lg-hu.", "lg-wind.", "whoosh_short."],
 }
-ONSET = {"boom", "hit", "type", "pop", "tick", "ding", "flash", "build", "scan", "shine", "glitch"}      # 一开始就响的；其他的是「呼」一声，对准最响那一刻
-LEVEL = {"whoosh": -15, "whoosh2": -15, "swipe": -17, "spin": -14, "zoom": -15, "boom": -10, "flash": -17, "hit": -14, "slide": -17, "type": -22, "pop": -19, "tick": -25, "ding": -17, "scan": -21, "shine": -20, "build": -17, "glitch": -17, "rise": -19, "fly": -13}
+ONSET = {"boom", "hit", "type", "pop", "tick", "ding", "flash", "build", "scan", "shine", "glitch", "land", "punch", "deep", "neon", "tap"}      # 一开始就响的；其他的是「呼」一声，对准最响那一刻
+LEVEL = {"whoosh": -15, "whoosh2": -15, "swipe": -17, "spin": -14, "zoom": -15, "boom": -10, "flash": -17, "hit": -14, "slide": -17, "type": -22, "pop": -19, "tick": -25, "ding": -17, "scan": -21, "shine": -20, "build": -17, "glitch": -17, "rise": -19, "fly": -13, "land": -13, "punch": -13, "deep": -13, "neon": -21, "swish": -18, "tap": -24, "air": -19}
+FREE = ("tick", "glitch", "rise", "air", "tap")                                                          # 垫在旁边的，跟重的那一声一起响，不算太挤
+
+
+class Lost(SystemExit):
+    """声音档读不到。没有人接住，就停下来把这句话印出来。"""
+
+
+def away(f):
+    """档案还在云端（Google Drive、iCloud、OneDrive）：名字看得到，内容还没有下载。"""
+    st = pathlib.Path(f).stat()
+    return bool(getattr(st, "st_flags", 0) & 0x40000000 or getattr(st, "st_file_attributes", 0) & 0x401000)
 
 
 def read(path, a=0., d=None, rate=R, af=None):
     cmd = ["ffmpeg", "-v", "error", "-ss", f"{a:.4f}", "-i", str(path), "-vn", "-ac", "2", "-ar", str(rate)] + (["-t", f"{d:.4f}"] if d else []) + (["-af", af] if af else []) + ["-f", "f32le", "-"]
-    return np.frombuffer(subprocess.run(cmd, capture_output=True, check=True).stdout, np.float32).reshape(-1, 2).copy()
+    r = subprocess.run(cmd, capture_output=True)
+    if r.returncode:
+        raise Lost(f"这个声音档读不到：{path}\n" + ("它还在云端，没有下载到这台电脑。在 Finder（或档案总管）对它按右键，选「立即下载」，再跑一次。" if away(path) else r.stderr.decode(errors="replace").strip()[-300:]))
+    return np.frombuffer(r.stdout, np.float32).reshape(-1, 2).copy()
 
 
 def synth(role):
@@ -29,7 +46,8 @@ def synth(role):
     g = np.random.default_rng(len(role))
     if role in ONSET:
         d, f0, f1, k, nz = {"boom": (.9, 95, 38, 5, .25), "hit": (.35, 150, 55, 11, .3), "build": (.3, 210, 90, 12, .5), "type": (.05, 2400, 1500, 70, .6), "tick": (.03, 3000, 2600, 110, .3), "pop": (.09, 520, 980, 34, .05),
-                            "ding": (.7, 1760, 1760, 7, 0), "flash": (.12, 1800, 700, 30, .8), "glitch": (.16, 900, 3400, 16, 1.4), "scan": (.35, 700, 2100, 6, .05), "shine": (.8, 2093, 2637, 5, .02)}[role]
+                            "ding": (.7, 1760, 1760, 7, 0), "flash": (.12, 1800, 700, 30, .8), "glitch": (.16, 900, 3400, 16, 1.4), "scan": (.35, 700, 2100, 6, .05), "shine": (.8, 2093, 2637, 5, .02),
+                            "land": (.6, 82, 44, 7, .12), "punch": (.3, 170, 62, 13, .4), "deep": (1.6, 62, 36, 3, .1), "neon": (.4, 900, 1800, 7, .3), "tap": (.04, 2100, 1700, 90, .3)}[role]
         t = np.arange(int(d * R)) / R
         x = np.sin(2 * np.pi * np.cumsum(np.linspace(f0, f1, len(t))) / R) + nz * g.normal(0, .6, len(t))
         x *= np.exp(-k * t) * np.minimum(1, t / .002)
@@ -61,16 +79,28 @@ def join(x, parts, fade=.02):
 
 
 class Bank:
+    told = False
+
     def __init__(s, folder):
         s.files = sorted(pathlib.Path(folder).expanduser().glob("*.*")) if folder else []
         s.turn, s.mem = {}, {}
 
     def get(s, role):
         c = [f for k in ROLES[role] for f in s.files if f.name.startswith(k) and f.suffix.lower() in (".mp3", ".wav", ".m4a")]
+        if not c:
+            return s.load("synth:" + role, role)
         i = s.turn.get(role, 0)
         s.turn[role] = i + 1
-        key = str(c[i % min(len(c), 2)]) if c else "synth:" + role
-        return s.load(key, role)
+        f = c[i % min(len(c), 2)]
+        try:
+            return s.load(str(f), role)
+        except Lost:                                              # 读不到就不要停：还在云端的一次过全部跳过，改用自己做的
+            gone = {q for q in s.files if q == f or away(q)}
+            s.files = [q for q in s.files if q not in gone]
+            if not Bank.told:                                     # 有音乐、没有音乐各混一次，讲一次就够
+                print(f"△ {len(gone)} 个音效档读不到（多数是还在云端，没有下载到这台电脑），先用脚本自己做的声音。要用原来的：对 {f.parent.name} 文件夹按右键选「立即下载」，或者在 sound.sfx_dir 写一个在电脑里的音效文件夹")
+            Bank.told = True
+            return s.get(role)
 
     def load(s, key, role):
         if key not in s.mem:
@@ -86,7 +116,10 @@ def events(p):
     """从镜头和字自动列出该响的地方：(秒, 用途, 额外分贝)。"""
     from effects import name_of
     from film import SOUND_OF
+    from type_styles import LAYOUT as STYLED, landed
     ev = []
+    for t, w in landed(p):                                        # 字款自己配的：落地一声，前面垫一口气
+        ev += [(t, w[a], 0) for a in ("sfx", "lead") if w.get(a)]
     def tick(a, q):
         n = max(3, int(q.get("sec", 1.) / .07))
         return [(a + q.get("sec", 1.) * (.12 + .76 * k / n), "tick", -3) for k in range(n)] + [(a + q.get("sec", 1.) * .9, "ding", 0)]
@@ -101,6 +134,8 @@ def events(p):
             if q.get("mute") or "_off" in q:                      # 从前一个镜头带过来的字，已经响过了
                 continue
             a, ty = t + q.get("at", 0), q.get("type")
+            if ty in STYLED:
+                continue
             if "count" in q:
                 ev += tick(a, q)
             elif ty == "plane":
@@ -129,13 +164,40 @@ def events(p):
     ev.sort(key=lambda e: (e[0], LEVEL[e[1]] * -1))
     out = []
     for e in ev:                                                # 太挤的拿掉，留呼吸
-        near = [o for o in out[-4:] if o[1] not in ("tick", "glitch", "rise")]
-        if near and e[1] not in ("tick", "glitch", "rise") and e[0] - near[-1][0] < .16:
+        near = [o for o in out[-6:] if o[1] not in FREE]
+        if near and e[1] not in FREE and e[0] - near[-1][0] < .16:
             if LEVEL[e[1]] > LEVEL[near[-1][1]] + 1:              # 同一刻两个声音：留重的那个
                 out[out.index(near[-1])] = e
             continue
         out.append(e)
     return out
+
+
+def swells(p):
+    """口播的重点句底下，慢慢涌上来一层低音，字收掉它也收掉：[(从第几秒, 到第几秒)]。不要就在那一组写 "swell": 0。"""
+    from film import words_of
+    out = []
+    for k, s in enumerate(p["shots"]):
+        for q in s.get("text", []):
+            if q.get("type") != "hero" or q.get("mute") or "_off" in q or not q.get("swell", (q.get("style") or s.get("style") or p.get("style")) == "talk"):
+                continue
+            ws = words_of(p, k, q)
+            a, b = min(w.get("at", 0) for w in ws), max(w.get("to", s["_n"] / p["fps"]) for w in ws)
+            if b - a > .4:
+                out.append((s["_t"] + a, s["_t"] + b))
+    return out
+
+
+def rumble(d):
+    """低音慢慢变大，最后 40 毫秒收掉。手机喇叭放不出很低的声音，所以上面加一点听得到的。"""
+    n = int(d * R)
+    t = np.arange(n) / R
+    X = np.fft.rfft(np.random.default_rng(7).normal(0, 1, n))
+    f = np.fft.rfftfreq(n, 1 / R)
+    x = sum(g * np.fft.irfft(X * np.exp(-.5 * (np.log(np.maximum(f, 1) / c) / .35) ** 2), n) for c, g in ((62, 1.), (150, .5)))
+    x = x / (np.abs(x).max() + 1e-9) + .5 * np.sin(2 * np.pi * np.cumsum(np.linspace(44, 58, n)) / R)
+    x *= (t / d) ** 1.5 * np.minimum(1, (d - t) / .04)
+    return np.repeat((x / np.abs(x).max())[:, None], 2, 1).astype(np.float32)
 
 
 def loud(x):
@@ -163,7 +225,7 @@ def placed(p, v, x):
     from film import when
     if "on" in v:
         return when(p, [v["on"][0], v["on"][1] * 60 / p.get("bpm", 120)]) - opens(x)
-    return when(p, v["at"])
+    return when(p, v.get("at", 0))
 
 
 def listen(p, said):
@@ -185,6 +247,7 @@ def listen(p, said):
 
 
 def mix(p, out, music=True):
+    from film import when
     S, base = p.get("sound", {}), p["_base"]
     n = int(p["_total"] / p["fps"] * R)
     bus = {k: np.zeros((n, 2), np.float32) for k in ("voice", "music", "sfx")}
@@ -243,6 +306,8 @@ def mix(p, out, music=True):
         x, on, key = bank.get(role)
         add("sfx", x, t - on / R, LEVEL[role] + db + S.get("sfx_db", 0))
         log.append((t, role, key.split("/")[-1]))
+    for a, b in (swells(p) if S.get("auto", True) else []):
+        add("sfx", rumble(b - a), a, -17 + S.get("sfx_db", 0))
     for e in S.get("sfx", []):
         t = when(p, e["at"])
         x, on, key = bank.load(str(base / e["src"]), "hit") if "src" in e else bank.get(e["role"])

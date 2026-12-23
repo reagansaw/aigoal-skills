@@ -1,6 +1,6 @@
 """房产短片的字。一个词先排成字形，再贴到画面上：平着贴、斜着贴、贴在地面或墙面都用同一个 draw()。
 画面都是 OpenCV 的 BGR uint8，遮罩是 0–1 的 float32。没有网络，不改原档。
-字体放 assets/fonts/（OFL 授权，可随片使用）；中文细体用电脑自带的。"""
+字体放 assets/fonts/（OFL 授权，可随片使用，每一款是什么看那里的 FONTS.md）。整支片的字怎样配，看 type_styles.py。"""
 import functools
 import math
 import os
@@ -18,8 +18,13 @@ FONT_DIRS = [pathlib.Path(p).expanduser() for p in [
     *os.getenv("REAL_ESTATE_FONTS", "").split(os.pathsep), pathlib.Path(__file__).resolve().parents[1] / "assets/fonts",
     "~/Library/Fonts", "/Library/Fonts", "/System/Library/Fonts", "/System/Library/Fonts/Supplemental",
     "C:/Windows/Fonts", "~/AppData/Local/Microsoft/Windows/Fonts", "/usr/share/fonts", "~/.fonts"] if str(p)]
-# 角色 → 候选字体（文件名, ttc 里第几个）。前面的找不到就用后面的。
+# 角色 → 候选字体（文件名, ttc 里第几个[, 粗细]）。写了粗细的先挑最接近的，其他照次序，前面的找不到就用后面的。
 FACES = {
+    "sans": [("Inter.ttf", 0)], "geo": [("Montserrat.ttf", 0)], "geo_it": [("Montserrat-Italic.ttf", 0)],                       # 最细到最粗都有：留白、换体、口播；细重
+    "play": [("RESerif.ttf", 0)], "play_it": [("RESerif-Italic.ttf", 0)],                                                       # 粗细对比大的衬线，斜的那款最优雅
+    "book": [("EBGaramond.ttf", 0, 400), ("EBGaramond-Bold.ttf", 0, 700)], "narrow": [("Oswald.ttf", 0), ("Anton.ttf", 0)],     # 海报；窄高的细字
+    "zh_sans": [("NotoSansSC-100.woff2", 0, 100), ("NotoSansSC-300.woff2", 0, 300), ("NotoSansSC-500.woff2", 0, 500), ("NotoSansSC-900.woff2", 0, 900)],
+    "zh_play": [("NotoSerifSC-300.woff2", 0, 300), ("NotoSerifSC-900.woff2", 0, 900)],
     "round": [("Outfit.ttf", 0)],                      # 圆几何：最粗做主词，最细做小字
     "cond": [("Anton.ttf", 0), ("Impact.ttf", 0)],     # 窄高：天空大字、左右对照、地名
     "serif": [("InstrumentSerif-Italic.ttf", 0)],      # 衬线斜体：地名、气质词
@@ -28,8 +33,10 @@ FACES = {
     "zh_serif": [("NotoSerifSC-Black.otf", 0), ("SourceHanSerifSC-Heavy.otf", 0), ("Songti.ttc", 0), ("simsunb.ttf", 0), ("SmileySans-Oblique.ttf", 0)],
     "zh_didone": [("Songti.ttc", 0), ("NotoSerifSC-Black.otf", 0), ("SmileySans-Oblique.ttf", 0)],
     "zh_smile": [("SmileySans-Oblique.ttf", 0)], "smile": [("SmileySans-Oblique.ttf", 0)],
+    "script": [("SnellRoundhand.ttc", 0), ("segoesc.ttf", 0), ("RESerif-Italic.ttf", 0)],                                       # 手写体用电脑自带的，一支片最多一个词
     "zh_thin": [("Hiragino Sans GB.ttc", 0), ("PingFang.ttc", 0), ("msyhl.ttc", 0), ("NotoSansSC-Light.otf", 0), ("STHeiti Light.ttc", 0), ("DouyinSansBold.ttf", 0)],
 }
+FACES |= {"zh_geo": FACES["zh_sans"], "zh_narrow": FACES["zh_sans"], "zh_book": FACES["zh_play"], "zh_script": FACES["zh_smile"]}
 WHITE = "#ffffff"
 if hasattr(sys.stdout, "reconfigure"):                     # Windows 的黑窗口印中文和 ✓ 不会死掉
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -71,11 +78,14 @@ def has_ink(ch):
 def face(role, cjk, wght, px):
     if cjk:
         role = "zh_thin" if wght < 500 and role in ("round", "cond") else "zh_" + role if "zh_" + role in FACES else "zh_round"
-    for name, i in FACES.get(role) or [(role, 0)]:                   # 不在上面那张表 = 自己的字体档（品牌字体）
+    for name, i, *_ in sorted(FACES.get(role) or [(role, 0)], key=lambda x: abs(x[2] - wght) if len(x) > 2 else 0):                   # 不在上面那张表 = 自己的字体档（品牌字体）
         p = name if pathlib.Path(name).is_file() else _find(name)
         if not p:
             continue
-        f = ImageFont.truetype(p, px, index=i)
+        try:
+            f = ImageFont.truetype(p, px, index=i)
+        except OSError:                                              # 只在云端、还没下载的档，或者太旧的 Pillow 读不到 woff2：换下一个
+            continue
         try:
             want = {"weight": wght, "optical size": 144, "softness": 0, "wonky": 0, "width": 100}
             ax = f.get_variation_axes()
@@ -87,15 +97,19 @@ def face(role, cjk, wght, px):
 
 
 class Word:
-    """一行字。width = 占画面宽多少像素；cap = 大写字母（或汉字）有多高；px = 直接给字号。三选一。"""
+    """一行字。width = 占画面宽多少像素；cap = 大写字母（或汉字）有多高；px = 直接给字号。三选一。
+    it = 斜体：那款字有真的斜体就用真的，没有就推斜 11 度。hollow = 空心，写线有多粗（字号的几分之几，0.02 左右）。"""
 
-    def __init__(self, text, font="round", wght=900, it=False, track=0., width=None, cap=None, px=None, zh=.92, tab=False):
+    def __init__(self, text, font="round", wght=900, it=False, track=0., width=None, cap=None, px=None, zh=.92, tab=False, hollow=0.):
+        if it is True and font + "_it" in FACES and not any(map(is_cjk, text)):
+            font, it = font + "_it", 0
         self.text, self.slant = text, math.tan(math.radians(11)) if it is True else math.tan(math.radians(it or 0))
+        self.hollow = hollow
         if px is None:
             w, _, _, c = self._shape(text, font, wght, 200, track, zh, tab)[1:5]
             px = 200 * (width / w if width else cap / c)
         px = max(8, round(px))
-        g, w, asc, desc, c = self._shape(text, font, wght, px, track, zh, tab)
+        g, w, asc, desc, c = self._shape(text, font, wght, px, track, zh, tab, hollow)
         self.pad = p = max(4, round(px * .10))
         self.px, self.cap, self.base = px, c, p + asc
         self.w, self.h = math.ceil(w) + 2 * p, asc + desc + 2 * p
@@ -104,7 +118,7 @@ class Word:
         self.ink_w = w
 
     @staticmethod
-    def _shape(text, font, wght, px, track, zh, tab):
+    def _shape(text, font, wght, px, track, zh, tab, hollow=0.):
         out, x, asc, desc, cap = [], 0., 1, 1, 0
         prev = ""
         for ch in text:
@@ -118,9 +132,14 @@ class Word:
                 off = 0
             l, t, r, b = f.getbbox(ch, anchor="ls")
             if r > l and b > t:
-                im = Image.new("L", (r - l + 2, b - t + 2), 0)
-                ImageDraw.Draw(im).text((1 - l, 1 - t), ch, fill=255, font=f, anchor="ls")
-                out.append((np.asarray(im, np.float32) / 255, round(x + off) + l - 1, t - 1))
+                k = max(1, round(hollow * px)) if hollow else 0      # 空心：外面那一圈描边，减掉里面
+                im = [Image.new("L", (r - l + 2 + 2 * k, b - t + 2 + 2 * k), 0) for _ in range(2 if k else 1)]
+                ImageDraw.Draw(im[0]).text((1 + k - l, 1 + k - t), ch, fill=255, font=f, anchor="ls")
+                m = np.asarray(im[0], np.float32) / 255
+                if k:
+                    ImageDraw.Draw(im[1]).text((1 + k - l, 1 + k - t), ch, fill=255, font=f, anchor="ls", stroke_width=k)
+                    m = np.clip(np.asarray(im[1], np.float32) / 255 - m, 0, 1)
+                out.append((m, round(x + off) + l - 1 - k, t - 1 - k))
                 asc, desc = max(asc, -t + 2), max(desc, b + 2)
             cap = max(cap, -f.getbbox("国" if cj else "H", anchor="ls")[1])
             x += adv + track * px
@@ -162,16 +181,19 @@ def _local_fill(word, fill):
         return np.clip((t - 110) * 1.25 + (fill[2] if len(fill) > 2 else 118), 0, 255)
 
 
-def draw(frame, word, M, fill=("solid", WHITE), *, state=None, op=1., person=None, keep=None, thick=0, side=None, shadow=.35, glow=None, wipe=None, sheen=None, soft=0., offset=0):
+def draw(frame, word, M, fill=("solid", WHITE), *, state=None, op=1., person=None, keep=None, thick=0, side=None, shadow=.35, glow=None, wipe=None, lift=None, sheen=None, soft=0., offset=0):
     """把一个词画上去（直接改 frame）。
     M：字的像素 → 画面像素的 3×3；给一串 M 就平均成动态模糊。person：人的遮罩，字躲到人后面。keep：只在这块遮罩里画（天空，字躲到楼后面）。
-    thick：字的厚度（像素，向下）。glow：(颜色, 强度)。wipe：0–1 从左揭开。sheen：0–1 一道光扫过。"""
+    thick：字的厚度（像素，向下）。glow：(颜色, 强度)。wipe：0–1 从左揭开。lift：0–1 从自己脚下升上来（下面的看不到）。sheen：0–1 一道光扫过。"""
     if op <= .004:
         return frame
     Ms = [np.asarray(m, np.float64) for m in (M if isinstance(M, (list, tuple)) else [M])]
     A = word.full if state is None else word.alpha(state)
     if wipe is not None:
         A = A * np.clip((wipe * (word.w + .3 * word.h) - np.arange(word.w)) / (.3 * word.h), 0, 1)[None].astype(np.float32)
+    if lift is not None and lift < 1:
+        k = round((1 - max(0., lift)) * word.h)
+        A = np.concatenate([np.zeros((k, word.w), np.float32), A[:word.h - k]]) if k else A
     box = np.array([[[0, 0]], [[word.w, 0]], [[word.w, word.h]], [[0, word.h]]], np.float64)
     pts = np.concatenate([cv.perspectiveTransform(box, m)[:, 0] for m in Ms])
     H, W = frame.shape[:2]
@@ -208,6 +230,12 @@ def draw(frame, word, M, fill=("solid", WHITE), *, state=None, op=1., person=Non
         roi += (255 - roi) * (c / 255) * g
     if fill[0] == "solid":
         F = hexbgr(fill[1])
+    elif fill[0] == "neg":                               # 反相：底下的颜色整个反过来，亮的地方字变深、暗的地方字变亮。中灰反了还是灰，看不到，所以推开到差 95 以上
+        b = cv.GaussianBlur(frame[y0:y1, x0:x1], (0, 0), max(1., word.px * .012)).astype(np.float32)
+        far = cv.GaussianBlur(cv.resize(b.mean(-1), None, fx=.25, fy=.25, interpolation=cv.INTER_AREA), (0, 0), max(1., word.px * .03))
+        up = np.tanh((127 - cv.resize(far, (b.shape[1], b.shape[0]), interpolation=cv.INTER_LINEAR)) / 10)[..., None]
+        d = (255 - 2 * b).mean(-1, keepdims=True)
+        F = np.clip(255 - b + up * np.maximum(0, 95 - np.sign(up) * d), 0, 255)
     elif fill[0] == "map":                               # 颜色从底下的画面来：亮暗映射到一条色带
         F = ink(frame[y0:y1, x0:x1], fill[1], offset).astype(np.float32)
         if len(fill) > 2:                                # 再往一个颜色靠，画面太花时更好读
@@ -229,6 +257,34 @@ def draw(frame, word, M, fill=("solid", WHITE), *, state=None, op=1., person=Non
     al = (a * op * vis)[..., None]
     roi += (F - roi) * al
     frame[y0:y1, x0:x1] = np.clip(roi, 0, 255).astype(np.uint8)
+    return frame
+
+
+def hush(frame, parts, wide=.10):
+    """一组字后面一大片很软的暗：看不出边，只觉得那里静一点，细字才读得到。要在画字以前先做，不然会把旁边的字弄灰。
+    parts = [(字, 3×3, 多暗), …]，多暗写负数就是变亮（给深色字用）。"""
+    H, W = frame.shape[:2]
+    w, h = W // 8, H // 8
+    S = np.diag([1 / 8, 1 / 8, 1.])
+    dark, light = np.zeros((h, w), np.float32), np.zeros((h, w), np.float32)
+    for word, M, v in parts:
+        if abs(v) < .004:
+            continue
+        a = cv.warpPerspective(word.full, S @ np.asarray(M, np.float64), (w, h), flags=cv.INTER_AREA)
+        k = max(3, round(word.cap / 8 * .9)) | 1                     # 先把字的位置涂成一片，再糊得很开
+        a = np.clip(cv.dilate(a, np.ones((k, k), np.uint8)) * 5, 0, 1) * abs(v)
+        np.maximum(dark if v > 0 else light, a, out=dark if v > 0 else light)
+    for m, to in ((dark, 0), (light, 255)):
+        if m.max() < .004:
+            continue
+        m = cv.GaussianBlur(m, (0, 0), w * wide)
+        r, c = np.flatnonzero(m.max(1) > .003), np.flatnonzero(m.max(0) > .003)
+        if not len(r) or not len(c):                                 # 字很小、很淡，糊开以后等于没有
+            continue
+        y0, y1, x0, x1 = r[0] * 8, min(H, (r[-1] + 1) * 8), c[0] * 8, min(W, (c[-1] + 1) * 8)
+        m = cv.resize(m, (W, H), interpolation=cv.INTER_CUBIC)[y0:y1, x0:x1, None].clip(0, 1)
+        q = frame[y0:y1, x0:x1].astype(np.float32)
+        frame[y0:y1, x0:x1] = np.clip(q + (to - q) * m + .5, 0, 255).astype(np.uint8)
     return frame
 
 

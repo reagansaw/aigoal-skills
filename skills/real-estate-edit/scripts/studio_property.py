@@ -4,7 +4,7 @@
   python3 studio_property.py build 素材单.json              上传、搭画布、试跑一次（不扣点），列出每格几点
   python3 studio_property.py run   素材单.json 图1 图2 --go  真的跑（扣点）。不写 --go 只试跑
   python3 studio_property.py get   素材单.json              等它跑完，下载到 出片/
-  python3 studio_property.py music 素材单.json --go         出一首配乐（两个版本），不写 --go 只报点数
+  python3 studio_property.py music 素材单.json 酷 高级 --go  用 AI Music（Suno）出配乐，一款两个版本。不写名字就列出有哪几款，不写 --go 只报点数
 素材单怎么写、每种运镜的提示词：references/studio-broll.md。
 钥匙放环境变量 AIGOAL_STUDIO_KEY 或 AIGOAL_API_KEY，脚本不会印出来，也不会写进档案。需要 curl、opencv-python、numpy。"""
 import argparse
@@ -96,12 +96,14 @@ def talk_prompt(c):
     t += [f"@image{i} shows the same person in the same clothes, for {c.get('who_for', {}).get(str(i), 'shot ' + str(i))}." for i in range(2, n + 1)]
     if c.get("voice"):
         t.append("@audio1 is the presenter's voice: use the same voice, tone and accent.")
-    t.append(f"The presenter talks straight to the camera in {c.get('lang', 'Mandarin Chinese with a relaxed Malaysian Chinese accent')}: {c.get('tone', 'quick, warm and confident, like telling a friend')}. Exact lip sync, natural blinks, small real hand gestures.")
+    side = c.get("look")                                                   # 坐着像被访问：写 "left" / "right"，眼睛看镜头旁边的人
+    where = f"to a person who sits just outside the {side} edge of the picture, eyes on that person the whole time, never into the lens," if side else "straight to the camera"
+    t.append(f"The presenter talks {where} in {c.get('lang', 'Mandarin Chinese with a relaxed Malaysian Chinese accent')}: {c.get('tone', 'quick, warm and confident, like telling a friend')}. Exact lip sync, natural blinks, small real hand gestures.")
     for k, q in enumerate(c["shots"], 1):
         a, b = q["say"][0][0] if k > 1 else 0, c["shots"][k]["say"][0][0] if k < len(c["shots"]) else c["sec"]
         t.append((f"Shot {k}, {a:g}-{b:g}s{', hard cut' if k > 1 else ''}: " if len(c["shots"]) > 1 else "One continuous shot, no cut. ") + q["cam"].rstrip(".") + ".")
         t += [f"{x:g}-{y:g}s {'(' + do[0] + ') ' if do else ''}says: “{line}”" for x, y, line, *do in q["say"]]
-    return " ".join(t) + " Say only these words, in this order, and add nothing. Sound: only the close clear voice and very light outdoor air. No music, no text, no subtitles, no other people."
+    return " ".join(t) + " Say only these words, in this order, and add nothing. Sound: only the close clear voice" + (", recorded on a studio microphone in a quiet room" if side else " and very light outdoor air") + ". No music, no text, no subtitles, no other people."
 
 
 def seen_from(t, street):
@@ -429,31 +431,74 @@ def do_get(J, wait=540):
         time.sleep(20)
 
 
-MUSIC = "instrumental, 120 BPM exactly, starts immediately with the beat, punchy tight kick and clap, deep sub bass, percussive synth plucks, short risers, confident modern luxury property reel, no vocals, no ambient intro"
+# ---------- 配乐：Suno，就是 studio.aigoal.ai 里面的 AI Music ----------
+# 名字 → (什么片用, 风格)。速度、第几秒打下来、低音怎样走，都是照参考片量出来的，对照表在 references/music.md。Suno 不会每次都照足，出来一定要用 beat.py 量。
+_END = " Instrumental only, no singing, no vocal chops, no spoken words. Hard clean ending, no fade out. Loud, wide, modern master."
+SONGS = {
+    "酷": ("留白、细重、空心、窄高：慢半拍的 trap，很多空位", "Half-time luxury trap, 140 BPM felt as 70, A minor. Long gliding 808 sub bass, one hard dry snare every fourth beat, very sparse crisp hats, a single lonely filtered bell or pluck motif, lots of empty space, confident, expensive, cool. "
+          "Structure: two bars of tense filtered intro, about three seconds, then the first heavy 808 drop; full beat for eight bars; one bar where everything stops; slam back in with the full 808; another eight bars; one bar of silence; final drop." + _END),
+    "优雅": ("海报、老电影、换体：慢慢来，像六十年代意大利度假片", "Elegant Italian riviera lounge, 100 BPM, 1960s film score feel, warm nylon guitar plucks, upright bass, soft brushed drums, light Rhodes and vibraphone, sunlit, unhurried, refined, sophisticated. "
+            "Structure: the first four seconds are almost empty, one soft guitar phrase and room air; then the bass and brushes enter gently; the melody opens up at about sixteen seconds; a short pause before the last phrase; one final held chord." + _END),
+    "高级": ("留白、换体、海报：安静的 house，讲话多的片最好用", "Quiet luxury deep house, 121 BPM, soft four on the floor kick, round warm sub bass, felt piano chords, airy pads, tiny shaker, minimal, classy, golden hour. "
+            "Structure: one deep sub hit on the very first beat, then piano and air only; kick and bass enter at about four seconds; every eight bars the bass drops out for one bar and comes back with a deep hit; calm confident groove, never busy." + _END),
+    "电影": ("整支都是运镜、几乎没有讲话：电影感 trap，低音像关门", "Cinematic dark trap, 157 BPM felt as 78, A minor, huge deep sub hits, low string ostinato, ticking clock hats, metallic tension, short risers, blockbuster trailer weight, luxurious and dangerous. "
+            "Structure: four seconds of tension, then one enormous low hit; full beat for eight bars; four bars of stripped tension with the clock only; a bigger second drop; last enormous hit and silence." + _END),
+    "停顿": ("设施一站一站跳：每一两小节整首停一下再砸回来", "Tight stop-start luxury funk house, 114 BPM, punchy kick and snare together, deep slap bass, short brass stabs, dry and percussive. The whole band stops dead for half a beat to one beat at the end of every bar or two, total silence, then everyone slams back in together on the downbeat. "
+            "Structure: starts immediately on a big hit; the stops keep coming at the end of every phrase; each return is a huge clean hit; last hit ends hard." + _END),
+    "hype": ("起楼、倒数、开卖：一路顶上去的 house", "Hyped slap house, 126 BPM, A minor, big plucky sliding sub bass, punchy four on the floor kick, big claps, rolling open hats, short festival risers, young, flashy, night city energy. "
+             "Structure: four bars of stripped tension with ticking hats and a fast rising riser, one beat of total silence, then a huge full drop non-stop for sixteen bars; two bar break with a riser; second even bigger drop." + _END),
+}
 
 
-def do_music(J, go):
-    m = {"title": J.d["name"][:60], "style": MUSIC, "duration": 60, **J.d.get("music", {})}
-    q = api("music_quote", **m)
-    print(f"配乐 {q['credits']} 点，出两个版本")
-    if not go and not J.book.get("music"):
-        return print("没有写 --go，所以没有真的跑，没有扣点。")
-    if not J.book.get("music"):                                 # 先记下单号再送：断线了用同一个单号接，不会扣两次
-        J.book["music"] = str(uuid.uuid4())
-        J.keep()
-    api("generate_music", request_id=J.book["music"], expected_credits=q["credits"], **m)
-    for _ in range(30):
-        r = api("music_status", request_id=J.book["music"])
-        if r.get("status") == "completed":
-            for n, t in enumerate(r["tracks"], 1):
-                f = J.work / "出片" / f"配乐-{n}.mp3"
-                subprocess.run(["curl", "-sS", "--fail", "--retry", "5", "--retry-all-errors", "-o", str(f), t["audio_url"]], check=True)
-                print("✓", f, f"{t['duration']:.0f} 秒")
-            return print("再用 beat.py 量拍子和小节。不喜欢要重出一首，把 studio/画布.json 里的 music 那一行删掉再跑。")
-        if r.get("status") == "failed":
-            sys.exit("配乐没有出来：" + str(r)[:300])
-        time.sleep(15)
-    print("还没好，等一下再跑一次同一句，会接回同一首。")
+class Tunes:
+    """只要歌、没有素材单的时候：给一个文件夹就好，歌和单号都放在里面。"""
+
+    def __init__(s, folder):
+        s.out, s.f = pathlib.Path(folder), pathlib.Path(folder) / "配乐单号.json"
+        s.d = {"name": s.out.resolve().name}
+        s.book = json.loads(s.f.read_text(encoding="utf-8")) if s.f.exists() else {}
+
+    def keep(s):
+        s.f.write_text(json.dumps(s.book, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def do_music(J, names, go):
+    """一款一张单，几款一起送。单号先记下来再送：断线了用同一个单号接，不会扣两次。"""
+    mine = J.d.get("music")
+    if bad := [n for n in names if n not in SONGS]:
+        sys.exit(f"没有「{bad[0]}」这款配乐。有：{'、'.join(SONGS)}")
+    if not names and not mine:
+        return print("配乐用 studio.aigoal.ai 的 AI Music（Suno）。挑一两款，写在后面：\n" + "\n".join(f"  {k:4s} {v[0]}" for k, v in SONGS.items()) + "\n例：studio_property.py music 素材单.json 酷 高级 --go（一款出两个版本）")
+    out = J.out if isinstance(J, Tunes) else J.work / "出片"
+    todo = {n: ("music:" + n, f"配乐-{n}", {"title": f"{J.d['name'][:50]} {n}", "style": SONGS[n][1], "duration": 60}) for n in names} or {"自己写的": ("music", "配乐", {"title": J.d["name"][:60], "duration": 60, **mine})}
+    cost = {n: api("music_quote", **m)["credits"] for n, (_, _, m) in todo.items()}
+    print("AI Music（Suno）：" + "、".join(f"{n} {c} 点" for n, c in cost.items()) + "。每款出两个版本")
+    if not go and any(k not in J.book for k, *_ in todo.values()):
+        for n, (_, _, m) in todo.items():
+            print(f"\n【{n}】要自己在网页的 AI Music 做，把这段贴进 style，选没有人声：\n{m['style']}")
+        return print("\n没有写 --go，所以没有真的跑，没有扣点。")
+    for k, *_ in todo.values():
+        J.book.setdefault(k, str(uuid.uuid4()))
+    J.keep()
+
+    def one(n):
+        k, name, m = todo[n]
+        api("generate_music", request_id=J.book[k], expected_credits=cost[n], **m)
+        for _ in range(30):
+            r = api("music_status", request_id=J.book[k])
+            if r.get("status") == "completed":
+                for i, t in enumerate(r["tracks"], 1):
+                    f = out / f"{name}-{i}.mp3"
+                    subprocess.run(["curl", "-sS", "--fail", "--retry", "5", "--retry-all-errors", "-o", str(f), t["audio_url"]], check=True)
+                    print("✓", f, f"{t['duration']:.0f} 秒", flush=True)
+                return
+            if r.get("status") == "failed":
+                return print(f"✗ {n} 没有出来：" + str(r)[:300])
+            time.sleep(15)
+        print(f"{n} 还没好，等一下再跑一次同一句，会接回同一首。")
+    with cf.ThreadPoolExecutor(3) as ex:
+        list(ex.map(one, todo))
+    print(f"再用 beat.py 量拍子和 drop。不喜欢要重出一首，把 {J.f.name} 里 music 那一行删掉再跑。")
 
 
 def main():
@@ -467,11 +512,11 @@ def main():
     a = ap.parse_args()
     if not pathlib.Path(a.job).exists():
         ap.error(f"找不到这份素材单：{a.job}")
+    if a.do == "music":
+        return do_music(Tunes(a.job) if pathlib.Path(a.job).is_dir() else Job(a.job), a.ids, a.go)
     J = Job(a.job)
     if a.do == "run":
         do_run(J, a.ids or sys.exit("要写跑哪几格"), a.go)
-    elif a.do == "music":
-        do_music(J, a.go)
     else:
         {"crop": do_crop, "build": do_build, "get": do_get}[a.do](J)
 
