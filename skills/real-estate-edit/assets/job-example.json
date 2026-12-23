@@ -1,0 +1,31 @@
+{
+ "name": "房地产 · 素材 · 【项目名】",
+ "_说明": [
+  "照片路径相对这一份。building 和 what 用英文写。",
+  "a、b 是头一格和最后一格从照片哪里裁：[中心 x, 中心 y, 放大]。不写就用预设，先跑 crop 看头尾再决定。",
+  "排屋、店屋写 \"low_rise\": true。楼的图从高处看写 \"view\": \"aerial\"，站在路边看写 \"street\"，写错模型会换掉角度。二手和现楼把 images 和起楼、傍晚全部删掉。"
+ ],
+ "building": "the two pale high-rise towers with their podium",
+ "low_rise": false,
+ "view": "aerial",
+ "images": [
+  {"id": "建好", "stage": "finish", "from": "效果图.jpg", "cx": 0.5, "pad": [0.23, 0.05]},
+  {"id": "空地", "stage": "land", "from": "@建好"},
+  {"id": "四成", "stage": "mid", "from": "@建好"},
+  {"id": "封顶", "stage": "top", "from": "@建好"},
+  {"id": "傍晚", "stage": "night", "from": "@建好"}
+ ],
+ "clips": [
+  {"id": "起楼1", "move": "build", "first": "@空地", "last": "@四成"},
+  {"id": "起楼2", "move": "build", "first": "@四成", "last": "@封顶"},
+  {"id": "起楼3", "move": "build", "first": "@封顶", "last": "@建好"},
+  {"id": "钻进屋", "move": "dive", "first": {"photo": "效果图.jpg", "box": [0.5, 0.42, 3.0]}, "last": "客厅.jpg", "what": "the living and dining room"},
+  {"id": "餐厅前推", "move": "push", "photo": "餐厅.jpg", "a": [0.5, 0.5, 1.0], "b": [0.46, 0.62, 1.5], "what": "the flowers and the plates on the round table"},
+  {"id": "客厅摇镜", "move": "pan", "photo": "客厅.jpg", "a": [0.17, 0.5, 1.06], "b": [0.74, 0.5, 1.06], "what": "the window and the dining table"},
+  {"id": "主卧平移", "move": "cover", "photo": "主卧.jpg", "a": [0.09, 0.4, 1.75], "b": [0.42, 0.5, 1.0], "what": "a brown curtain"},
+  {"id": "小孩房环绕", "move": "orbit", "photo": "小孩房1.jpg", "photo2": "小孩房2.jpg", "what": "the child's bed"},
+  {"id": "次卧摇镜", "move": "pan", "photo": "次卧.jpg", "a": [0.14, 0.5, 1.06], "b": [0.5, 0.5, 1.0], "what": "the bed and the lamp"},
+  {"id": "会所上升", "move": "up", "photo": "会所.jpg", "a": [0.47, 0.86, 1.75], "b": [0.47, 0.34, 1.35], "what": "the pool"}
+ ],
+ "music": {"title": "Property reel beat", "duration": 60}
+}

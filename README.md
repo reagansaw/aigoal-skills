@@ -47,7 +47,7 @@ AIGOAL 学员用的 Claude skills。装好之后，在 Claude 里打 `/` 选，�
 | `aigoal-whatsapp` | WhatsApp 讯息：活动前 7 条预热、webinar 报名后提醒、lead magnet 领取后跟进，附配图 | 「写预热讯息」「写报名后提醒」 |
 | `aigoal-studio` | studio.aigoal.ai 的做法：问清楚、写提示词、搭画布、放素材、检查、交链接；你叫它跑它才跑，跑之前先讲多少点 | 「搭画布」「帮我跑这几格」 |
 | `car-edit` | 给实车照片，做新场景图、图生视频、Studio AI Music 原创配乐、渐入、双向车身遮挡和卡点剪辑。马来西亚车检查右舵 | 「用这几张车照做一支 Hype Reel，配乐和剪辑一起做」 |
-| `real-estate-edit` | 房产带看。拆参考片，排主持人走拍、航拍、地块变成楼的效果、逐项卖点、V2 彩色反相大字和快速转场。有素材就能按镜头剪，没拍先给拍摄表 | 「帮我把这个楼盘排成 60 秒带看」「从走路接到航拍建楼，再带我进样板房」 |
+| `real-estate-edit` | 楼盘片。给照片、效果图、brochure，就做到一支竖屏片：开场大字、空地起楼、hype、位置、进屋、设施、叫人留言。缺的画面用 studio 生成（房间照片变成有运镜的影片，效果图变成整段施工过程）。也拆参考片、排拍摄表、剪走拍和航拍、只做大字或转场 | 「帮我做这个盘，素材在这个文件夹」「楼还没建好，做起楼的画面」「帮我把这个楼盘排成 60 秒带看」 |
 | `drama-edit` | 把 AI 生成的片段剪成一支：逐格找下刀的位置、检查接点、对声音、铺音乐，出成片或剪映草稿 | 「接起来看看」「粗剪」 |
 | `read-data` | 看数据：贴上你的片或广告的数字，算出哪一支有用、哪一支该停、下一支拍什么 | 「帮我看数据」「这支广告要不要停」 |
 | `ip-check` | 安装检查：skills、工具、studio 钥匙一样一样查 | 「帮我检查装好了没有」 |
@@ -93,7 +93,7 @@ AIGOAL 学员用的 Claude skills。装好之后，在 Claude 里打 `/` 选，�
 
 `car-edit` 需要 Studio API Key、生成点数、Python 3.11+、FFmpeg 与 ffprobe。首次由助手按[自动执行说明](skills/car-edit/references/auto.md)准备环境并确认预算。之后提供车照就可以开工。
 
-`real-estate-edit` 只排拍摄表时不用装工具。逐格看视频会用 Python、Pillow 和 FFmpeg 附带的 ffprobe。请准备自己的楼盘资料、现状画面和获准使用的效果图。
+`real-estate-edit` 只排拍摄表时不用装工具。做整支片要 ffmpeg 和 Python 的 `numpy`、`opencv-python-headless`、`pillow`，Claude 会在你的项目里自己装。大字用的字体已经附带。要生成画面才需要 Studio 钥匙和点数，动手前会先报点数。请准备自己的楼盘资料、现状画面和获准使用的效果图。
 
 要用 V2 剪法，可以说「用 real-estate-edit 做快节奏带看，彩色大字跟着背景变，脚步接航拍，户型图推入房间」。[V2 合成说明](skills/real-estate-edit/references/v2.md)里有配色和转场参数。只有使用这套 Python 合成函数时才需要 NumPy 和 OpenCV。
 
@@ -113,4 +113,4 @@ AIGOAL 学员用的 Claude skills。装好之后，在 Claude 里打 `/` 选，�
 
 ## 版本
 
-0.16.5 · 2026-12-18
+0.17.0 · 2026-12-23
