@@ -435,7 +435,7 @@ def do_get(J, wait=540):
 # 名字 → (什么片用, 风格)。速度、第几秒打下来、低音怎样走，都是照参考片量出来的，对照表在 references/music.md。Suno 不会每次都照足，出来一定要用 beat.py 量。
 _END = " Instrumental only, no singing, no vocal chops, no spoken words. Hard clean ending, no fade out. Loud, wide, modern master."
 SONGS = {
-    "酷": ("留白、细重、空心、窄高：慢半拍的 trap，很多空位", "Half-time luxury trap, 140 BPM felt as 70, A minor. Long gliding 808 sub bass, one hard dry snare every fourth beat, very sparse crisp hats, a single lonely filtered bell or pluck motif, lots of empty space, confident, expensive, cool. "
+    "酷": ("留白、细反、细重、空心、窄高：慢半拍的 trap，很多空位", "Half-time luxury trap, 140 BPM felt as 70, A minor. Long gliding 808 sub bass, one hard dry snare every fourth beat, very sparse crisp hats, a single lonely filtered bell or pluck motif, lots of empty space, confident, expensive, cool. "
           "Structure: two bars of tense filtered intro, about three seconds, then the first heavy 808 drop; full beat for eight bars; one bar where everything stops; slam back in with the full 808; another eight bars; one bar of silence; final drop." + _END),
     "优雅": ("海报、老电影、换体：慢慢来，像六十年代意大利度假片", "Elegant Italian riviera lounge, 100 BPM, 1960s film score feel, warm nylon guitar plucks, upright bass, soft brushed drums, light Rhodes and vibraphone, sunlit, unhurried, refined, sophisticated. "
             "Structure: the first four seconds are almost empty, one soft guitar phrase and room air; then the bass and brushes enter gently; the melody opens up at about sixteen seconds; a short pause before the last phrase; one final held chord." + _END),

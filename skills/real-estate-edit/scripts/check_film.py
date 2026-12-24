@@ -86,7 +86,7 @@ def look(a):
     cv.setNumThreads(1)
     p = film.load(path)
     s, out, tag = p["shots"][k], [], film.label(p, p["shots"][k])
-    man = s.get("person", any(x.get("behind") or x.get("follow") or x.get("place") in ("head", "chest", "split") or any(isinstance(w, dict) and w.get("behind") for w in x.get("words", [])) for x in s.get("text", [])))
+    man = s.get("person", any(x.get("behind") or x.get("follow") or x.get("type") == "around" or x.get("place") in ("head", "chest", "split") or any(isinstance(w, dict) and w.get("behind") for w in x.get("words", [])) for x in s.get("text", [])))
     p["shots"] = [dict(x, text=[], note=None, ai=False, cut="cut") if i == k else x for i, x in enumerate(p["shots"])]
     S = film.Shot(p, k)
     if man and S.rd.kind != "grow":
@@ -127,7 +127,7 @@ def look(a):
 def judge(ims, q, face, tag=None, front=None):
     H, W = ims[0].shape[:2]
     m = (np.abs(ims[1].astype(np.int16) - ims[0]).max(2) > 46).astype(np.uint8)
-    if not (q.get("hollow") or q.get("wght", 900) < 350 or q.get("cap", 1) < .02):                      # 很细、空心、很小的字一收就没了
+    if not (q.get("hollow") or q.get("wght", 900) < 350 or q.get("wght", 900) < 500 and q.get("cap", 1) * H < 60 or q.get("cap", 1) < .02):                      # 很细、空心、很小的字一收就没了
         m = cv.morphologyEx(m, cv.MORPH_OPEN, np.ones((3, 3), np.uint8))
     ys, xs = np.nonzero(m)
     bad = []
@@ -145,6 +145,8 @@ def judge(ims, q, face, tag=None, front=None):
         bad.append(("△", "太靠上，会给手机顶栏盖住"))
     if box[3] > .80:
         bad.append(("△", "太靠下，会给文案和账号名盖住"))
+    elif box[3] > film.ts.LOW + .025 and q.get("role") == "key" and q.get("style") not in (None, "poster"):
+        bad.append(("△", f"大字太低，底收到画面 {film.ts.LOW * 100:.0f}% 以上：下面是文案、账号名和点赞那排"))
     if m[round(.52 * H):, round(.88 * W):].any():
         bad.append(("△", "右下角是点赞那排按钮，字往左挪"))
     if tag and m[tag[1]:tag[3], tag[0]:tag[2]].any():
@@ -160,7 +162,7 @@ def judge(ims, q, face, tag=None, front=None):
         whole, seen = (np.abs(ims[i].astype(np.int16) - ims[0]).max(2) > 46 for i in (2, 1))
         full, t = whole.sum(), str(q.get("t", "")).replace(" ", "")
         if full and m.sum() / full < .58:
-            bad.append(("✗", f"被挡掉 {100 - 100 * m.sum() / full:.0f}%，看不出是什么字"))
+            bad.append(("✗", f"被挡掉 {100 - 100 * m.sum() / full:.0f}%，看不出是什么字。人很近、头上面没有空位的话，前面那行改用 around（一个词放头左边、一个词放右边）"))
         elif full and t and all(map(film.ts.is_cjk, t)):          # 方块字一个一个看：两个字里有一个只剩半边，整个词算起来还有七成多，可是已经认不出
             x = np.nonzero(whole.any(0))[0]
             cut = np.linspace(x[0], x[-1] + 1, len(t) + 1).round().astype(int)
@@ -194,7 +196,7 @@ def titles(p):
     for k, s in enumerate(p["shots"]):
         t0, sec = s["_t"], s["_n"] / p["fps"]
         for q in s.get("text", []):
-            if "_off" in q or q.get("type") in ("cap", "talk", "route", "card") or q.get("type") is None and "w" not in q and q.get("cap", .05) < .024:
+            if "_off" in q or q.get("type") in ("cap", "talk", "around", "route", "card") or q.get("type") is None and "w" not in q and q.get("cap", .05) < .024:
                 continue
             ws = list(film.LAYOUT[q["type"]](q, W, H)) if q.get("type") in film.LAYOUT else [q]
             at = [w.get("at", q.get("at", 0)) for x in ws for w in x.get("words", [x])]

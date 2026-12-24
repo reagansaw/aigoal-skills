@@ -3,7 +3,8 @@
   hero    几行字排成紧紧一块。重点那一行前后加 *，一行里只有一个词要变粗就写 **这样**，很小的附注前面加 ~
           ["you could **own** this", "*show home*", "~Johor Bahru"]
   poster  一整张电影海报：细线、小字、斜体引子、满版大名
-  talk    讲到哪个词，画面中间就换成哪个词"""
+  talk    讲到哪个词，画面中间就换成哪个词
+  around  讲到哪个词，哪个细字就出现在头的左边、右边"""
 import functools
 import math
 import re
@@ -32,6 +33,9 @@ STYLES = {
     "contrast": {"name": "细重", "small": {"font": "geo", "wght": 300, "spacing": -.045}, "bold": {"wght": 800}, "key": {"font": "geo", "wght": 800, "it": True, "spacing": -.055}, "tiny": {"font": "geo", "wght": 400, "spacing": -.02},
                  "ratio": 1.7, "w": .72, "cap": .062, "gap": .0, "align": "stagger", "y": .29, "in": "land", "in_small": "up", "zoom": 1.24, "step": .09, "kick": 0.5, "bob": 0.006, "out": "cut", "halo": .20, "shadow": .30,
                  "fill": "tint", "tint": "#ff7a33", "grow": 1.28, "sfx": ("punch", "air", None)},
+    "invert": {"name": "细反", "small": {"font": "geo", "wght": 380, "spacing": -.045}, "bold": {"wght": 800}, "key": {"font": "geo", "wght": 800, "it": True, "spacing": -.055}, "tiny": {"font": "geo", "wght": 450, "spacing": -.02},
+               "ratio": 1.7, "w": .72, "cap": .062, "gap": .2, "align": "stagger", "y": .27, "in": "land", "in_small": "up", "zoom": 1.24, "step": .09, "kick": 0.5, "bob": 0.006, "out": "cut", "halo": .20, "shadow": .30,
+               "fill": "neg", "tint": "#ffffff", "grow": 1.28, "sfx": ("punch", "air", None)},
     "tall": {"name": "窄高", "small": {"font": "narrow", "wght": 200, "spacing": -.012}, "bold": {"wght": 700}, "key": {"font": "cond", "wght": 400, "spacing": -.012}, "tiny": {"font": "sans", "wght": 500, "spacing": -.01},
              "ratio": 1., "w": .40, "cap": .080, "gap": .10, "align": "flush", "y": .28, "in": "land", "in_small": "land", "zoom": 1.2, "step": .12, "kick": 0.46, "bob": 0.005, "out": "cut", "halo": .16, "shadow": .24,
              "fill": "tint", "tint": "#ff4a1c", "sfx": ("punch", "air", "tap")},
@@ -49,10 +53,12 @@ ZH = {"air": {"small": {"wght": 900, "spacing": 0.}, "key": {"wght": 100, "spaci
       "poster": {"small": {"wght": 300, "it": False, "spacing": .06}, "key": {"wght": 900, "spacing": .02}, "gap": .30},
       "cinema": {"small": {"wght": 900, "spacing": .10}, "key": {"wght": 900, "spacing": .10}, "gap": .55},
       "contrast": {"small": {"wght": 300, "spacing": .02}, "key": {"wght": 900, "spacing": -.01, "it": False}, "gap": .22},
+      "invert": {"small": {"wght": 300, "spacing": .02}, "key": {"wght": 900, "spacing": -.01, "it": False}, "gap": .30},
       "tall": {"small": {"wght": 100, "spacing": 0.}, "key": {"wght": 900, "spacing": 0.}, "gap": .20},
       "outline": {"small": {"wght": 900, "it": False, "spacing": 0.}, "key": {"wght": 900, "it": False, "spacing": .02}, "gap": .10},
       "talk": {"small": {"wght": 900, "spacing": -.01}, "key": {"wght": 900, "spacing": -.01}, "gap": .28}}
-SPOT = {"sky": (.5, .285), "top": (.5, .19), "mid": (.5, .46), "chest": (.5, .555), "low": (.5, .64), "left": (.09, .30), "right": (.91, .30), "left_low": (.09, .62), "right_low": (.86, .62)}
+SPOT = {"sky": (.5, .285), "top": (.5, .19), "mid": (.5, .46), "chest": (.5, .555), "low": (.5, .585), "left": (.09, .30), "right": (.91, .30), "left_low": (.09, .62), "right_low": (.86, .62)}
+LOW = .64                                                                      # 大字的底不可以低过这里：再下去就是文案和账号名
 LEAD = {"land": .08, "up": .10, "mask": .24, "rush": .10, "fade": .08, "neon": .06, "slam": .09, "cut": 0., "pop": .06}          # 动作开始以后多久，眼睛才觉得「到了」
 KEEP = ("out", "hide", "follow", "stick", "track", "region", "ref", "rot", "pin", "stem", "op", "glow", "sheen", "note", "_off")
 
@@ -79,7 +85,7 @@ def look(it, zh):
     if it.get("_busy", 0) > .30:
         s["halo"] = min(.42, s["halo"] * 1.8)
         if s["small"].get("wght", 900) < 500:
-            s["small"] = {**s["small"], "wght": 560}
+            s["small"] = {**s["small"], "wght": 440 if k == "invert" and not zh else 560}       # 细反就是要细，只加一点点
     if it.get("place") == "head":                                              # 字在头后面：要够宽，两边才读得到
         s["w"], s["cap"] = max(s["w"], it.get("w", .82)), max(s["cap"], it.get("cap", .10))
     s["tint"] = it.get("tint") or s.get("tint", "#ffffff")
@@ -282,7 +288,7 @@ def hero(it, W, H):
         key = r["role"] == "key"
         how = r.get("in") or (it.get("in", s["in"]) if key else it.get("in_small", s["in_small"]))
         a = max(0., lands[i] - LEAD.get(how, .06))
-        f = r.get("fill") or (it.get("fill", s["fill"] if s["fill"] == "tint" else ink) if key or s.get("same") and r["role"] != "tiny" else ink)
+        f = r.get("fill") or (it.get("fill", s["fill"] if s["fill"] in ("tint", "neg") else ink) if key or s.get("same") and r["role"] != "tiny" else ink)
         o = {k: v for k, v in it.items() if k in KEEP} | {k: v for k, v in r.items() if k in KEEP or k in ("count", "sec", "fmt")}
         if "to" in it:
             o["to"] = it["to"]
@@ -290,9 +296,10 @@ def hero(it, W, H):
         if it.get("place") == "split" and i < ki and "ys" in it or bh and (bh is True or bh == "key" and key or bh == "small" and not key or isinstance(bh, list) and bh[i]):
             o["behind"] = True
         for n, (dx, p, q) in enumerate(w.parts):
+            thin = f == "neg" and one and not q.get("hot")                     # 一行里只有一个词反相，其他照旧白色
             yield {**({"t": p.text} if "count" not in r else {}), "font": q["font"], "wght": q["wght"], "it": q.get("it", False), "spacing": q.get("spacing", 0.), "hollow": q.get("hollow", 0.), "cap": p.cap / H,
                    "x": (x + ox + dx + p.ink_w / 2) / W, "y": (y + oy - p.cap / 2) / H, "at": a, "in": how, "out": it.get("out", s["out"]), "zoom": s["zoom"] if key else 1 + (s["zoom"] - 1) * .5, "bob": s["bob"] * (1 if key else .6) * it.get("shake", 1.),
-                   "fill": s["tint"] if q.get("dye") and "fill" not in r else (s["tint"] if q.get("hot") or not one else ink) if f == "tint" else f, "shadow": 0 if dark else s["shadow"], "halo": s["halo"] * (1 if key else .7) * (-1 if dark else 1), "push": it.get("push", .012),
+                   "fill": s["tint"] if q.get("dye") and "fill" not in r else (s["tint"] if q.get("hot") or not one else ink) if f == "tint" else ink if thin else f, "shadow": 0 if dark else s["shadow"], "halo": s["halo"] * (1 if key else .7) * (-1 if dark else 1), "push": it.get("push", .012),
                    "land": lands[i] if lands[i] > 0 else a, "kick": s["kick"] * it.get("shake", 1.) if key and not n else 0., "role": r["role"], "style": style,
                    **({"fill": "neg", "halo": 0, "shadow": .16} if it.get("_neg") and i >= it["_neg"] - 1 and "fill" not in r else {}),
                    "sfx": None if it.get("mute") or n else r.get("sfx", it.get("sfx", s["sfx"][0]) if key else s["sfx"][2] if r["role"] == "small" else None), "lead": None if it.get("mute") or n or not key else s["sfx"][1], **o}
@@ -388,7 +395,46 @@ def talk_wide(it, W, H):
     return max(Row({"t": x.strip("*")}, base, {"wght": 850}, cap=it.get("cap", .0205 if zh else .0185) * H).ink_w for _, x in it["words"] if x.strip("* ")) / W
 
 
-LAYOUT = {"hero": hero, "poster": poster, "talk": talk}
+def around(it, W, H):
+    """跟着人讲：讲到哪个词，哪个细字就出现在头的左边、右边，轮流来，一点点躲在头发后面。words = [[第几秒, "词"], [第几秒, "词", "r"], …]；同一边的下一个词到了、或者新的一句开始，前一个就走。
+    _l、_r = 头的左右边（画面几成），由 film.settle 量；没有人就照左右两边放。"""
+    zh = any(is_cjk(c) for q in it["words"] for c in q[1])
+    style, s = look({**it, "style": it.get("style", "invert")}, zh)
+    f = {"font": s["small"]["font"], "wght": it.get("wght", 420 if not zh else 300), "spacing": -.04 if not zh else .02}
+    L, R, ws, t0 = it.get("_l", .30), it.get("_r", .70), it["words"], it.get("at", 0)
+    side, new, n = [], [], 0
+    for i, q in enumerate(ws):                                                 # 停了超过 0.8 秒就是新的一句：从左边重新开始，不然会读成「built not」
+        new.append(i > 0 and q[0] - ws[i - 1][0] > .8)
+        n = 0 if new[i] else n
+        side.append(q[2] if len(q) > 2 else "lr"[n % 2])
+        n += 1
+    word = lambda t, c: _w(t, f["font"], f["wght"], False, f["spacing"], .92, False, 0., c * H)
+    want = it.get("cap", .034)
+    fit = [want * min(1., max(.10, (L - .06 if d == "l" else .94 - R)) / .88 * W / word(q[1], want).ink_w) for q, d in zip(ws, side)]      # 最多一成躲在头后面，再长就缩小
+    line = np.cumsum(new)
+    for i, q in enumerate(ws):
+        cap = max(.021, min(c for c, n in zip(fit, line) if n == line[i]))     # 同一句的词一样大；再小就读不到
+        w = word(q[1], cap)
+        k = w.ink_w / W / 2
+        x = max(.06 + k, min(L / 2 + .03, L + .4 * k - k)) if side[i] == "l" else min(.94 - k, max((1 + R) / 2 - .03, R - .4 * k + k))
+        end = next((ws[j][0] + t0 for j in range(i + 1, len(ws)) if side[j] == side[i] or new[j]), it.get("to"))
+        yield {**f, "t": q[1], "cap": cap, "x": x, "y": it.get("y", .20), "at": max(0., q[0] + t0 - .04), "in": "up", "out": "cut", "push": 0, "shadow": .40, "halo": .14, "fill": it.get("ink", "#ffffff"), "role": "talk", "style": style,
+               "behind": it.get("behind", "_l" in it), **({"to": end} if end is not None else {}), **({"_off": it["_off"]} if "_off" in it else {})}
+
+
+def flank(it, W, H, person, hd, ims):
+    """头的左右边在哪里、字放多高：放在额头那么高，太靠上就压低。"""
+    y = float(it.get("y", min(.56, max(.145, (hd[1] + .34 * hd[2]) / H))))
+    a, b = round((y - .02) * H), round((y + .02) * H)
+    c = np.flatnonzero((person[a:b] > .5).any(0))
+    if not len(c):
+        return {"y": y}
+    o = {"y": y, "_l": float(c[0]) / W, "_r": float(c[-1]) / W}
+    g = [ground(ims, x, y, .2, .05) for x in (max(.12, o["_l"] / 2), min(.88, (1 + o["_r"]) / 2))]
+    return {**o, **({"ink": "#15181d"} if min(v["lum"] for v in g) > 205 else {})}
+
+
+LAYOUT = {"hero": hero, "poster": poster, "talk": talk, "around": around}
 
 
 # ---------- 自己找空的地方、自己挑看得到的颜色 ----------
@@ -408,7 +454,7 @@ def calm(ims, bw, bh, want=(.5, .30), person=None, tag=None, far=.48, near=None)
     c = .5 * avg(cost) + .5 * np.sqrt(avg(cost ** 2))
     best = None
     for x in [want[0]] if near else sorted({.5, .07 + bw / 2, .93 - bw / 2}, key=lambda v: abs(v - want[0])):
-        for y in np.arange(.100 + bh / 2, .665 - bh / 2, .01) if not near else np.arange(max(.100 + bh / 2, want[1] - near), max(.101 + bh / 2, want[1] + near + .001), .01):
+        for y in np.arange(.100 + bh / 2, LOW - bh / 2, .01) if not near else np.arange(max(.100 + bh / 2, want[1] - near), max(.101 + bh / 2, want[1] + near + .001), .01):
             v = c[min(h - 1, round(y * h)), min(w - 1, round(x * w))] + far * abs(y - want[1]) + (.045 if abs(x - want[0]) > .02 else 0)
             if tag and x - bw / 2 < tag[2] + .01 and x + bw / 2 > tag[0] and y - bh / 2 < tag[3] + .008 and y + bh / 2 > tag[1] - .008:
                 v += .6
@@ -501,8 +547,8 @@ def split(it, W, H, person, hd):
         return None
     ox = W / 2 - (l + r) / 2
     up = _tuck(ws[:ki], [x + ox for x in xs[:ki]], ys[:ki], W, H, person, hd)[0] - ys[ki - 1]
-    down = hd[1] + 1.42 * hd[2] + ws[ki].cap - ys[ki]
-    if (down + ys[-1]) / H > .74:
+    down = min(hd[1] + 1.42 * hd[2] + ws[ki].cap - ys[ki], LOW * H - ys[-1])       # 下巴下面一点；太低就往上收，收到贴下巴还是太低才放弃
+    if down + ys[ki] - ws[ki].cap < hd[1] + 1.10 * hd[2]:
         return None
     return [(y - w.cap / 2 + (up if i < ki else down)) / H for i, (y, w) in enumerate(zip(ys, ws))]
 

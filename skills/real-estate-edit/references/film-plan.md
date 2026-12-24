@@ -21,9 +21,9 @@ python3 "<本技能目录>/scripts/check_film.py" plan.json 片.mp4 --facts 事�
 | `fps` `size` | 30、`[1080,1920]`。30 格的快镜头比 25 格顺；素材是 25 格也没有关系，脚本会自己补中间的画面 |
 | `bpm` | 音乐一分钟几拍，用 `beat.py` 量。镜头长度写 `beats` 就会踩拍 |
 | `base` | 素材文件夹，相对 plan.json |
-| `note` `note_y` | 生成画面的标注，预设「效果示意  Artist's impression」。英文片写 `"Artist's impression"`。`note_y` 是它的高度，预设 0.142，大字要放高一点就写 0.122。叠到大字，`check_film.py` 会报 |
+| `note` `note_y` | 生成画面的标注，预设「效果示意  Artist's impression」。英文片写 `"Artist's impression"`。`note_y` 是它的高度：写了 `style` 预设 0.70（在大字下面、文案上面），热闹款预设 0.142。叠到大字，`check_film.py` 会报 |
 | `ban` | 不可以出现的字，例如 `["项目名", "发展商名", "agent 名"]`。检查时会查大字、口播、标注；Mac 上还会每 0.2 秒读一次画面里原本印着的字（招牌、地图、楼顶，要装过 Xcode 命令行工具）。只有图案的 logo 机器认不出，要自己看 |
-| `style` | 整支片用哪一款字：`留白` `换体` `海报` `老电影` `细重` `窄高` `空心` `口播`，见 [type-styles.md](type-styles.md)。写了它，标注会自己搬去下面，把天空让给大字 |
+| `style` | 整支片用哪一款字：`留白` `换体` `海报` `老电影` `细反` `细重` `窄高` `空心` `口播`，见 [type-styles.md](type-styles.md)。写了它，标注会自己搬去下面，把天空让给大字 |
 | `tint` | 那一款字的强调色，例如 `"#ecd9bd"`。不写就用那一款原本的 |
 | `kick` | 大字落地时画面抖多重，预设 1。要重一点写 1.4，不要抖写 0 |
 | `shots` `over` `sound` | 镜头、跨镜头的东西、声音 |
@@ -63,13 +63,14 @@ python3 "<本技能目录>/scripts/check_film.py" plan.json 片.mp4 --facts 事�
 
 ## 字 `text`
 
-**先用这三种，它们会自己排版、自己找空的地方、自己配音效**（写法和图在 [type-styles.md](type-styles.md)）：
+**先用这四种，它们会自己排版、自己找空的地方、自己配音效**（写法和图在 [type-styles.md](type-styles.md)）：
 
 | `type` | 做什么 | 最常写的栏 |
 |---|---|---|
 | `hero` | 一组大字，2–3 行 | `lines`（重点那行写 `*…*`，附注写 `~…`）、`on` 或 `at`、`to`、`place` |
 | `poster` | 一整张电影海报 | `title` `pre` `top` `left` `right` `foot`、`still`、`behind` |
-| `talk` | 讲到哪个词出哪个词的小字 | `words`：`[[秒, "词"], …]`、`y` |
+| `talk` | 讲到哪个词出哪个词的小字，都在同一个位置 | `words`：`[[秒, "词"], …]`、`y` |
+| `around` | 讲到哪个词，细字就出现在头的左边、右边 | `words`：`[[秒, "词"], [秒, "词", "r"], …]`、`to` |
 
 下面是自己一个字一个字摆的写法，热闹款才需要。
 

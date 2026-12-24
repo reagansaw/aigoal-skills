@@ -1,0 +1,28 @@
+{
+ "_说明": [
+  "细反款，两次弹指。字、层数全部是示范，照你的盘改。讲话那几组的秒数要用转写量过。",
+  "两段弹指先用 snap.py 做出来，--at 要刚好是上一个镜头的最后一格：第一次 2.347 + 7 拍 = 5.68 秒，第二次 7.335 + 4 拍 = 9.24 秒。",
+  "换了歌，bpm、map、in 都要重算。"
+ ],
+ "fps": 30,
+ "size": [
+  1080,
+  1920
+ ],
+ "bpm": 126,
+ "base": "素材",
+ "style": "细反",
+ "note": "Artist's impression",
+ "ban": [],
+ "shots": [
+  {"id": "走来", "src": "走路.mp4", "in": 0, "beats": 5, "ai": true, "text": [{"type": "around", "words": [[0.08, "this"], [0.4, "pool?"]], "to": 1.2}, {"type": "hero", "lines": ["*level 50*"], "place": "chest", "at": 1.4}]},
+  {"id": "弹指前", "src": "走路.mp4", "map": [[0, 2.347], [3.333, 5.68]], "beats": 7, "drift": 0, "ai": true, "text": [{"type": "around", "words": [[0.2, "one"], [1.52, "not"], [1.72, "built"]]}, {"type": "hero", "lines": ["*problem*"], "place": "chest", "at": 0.45, "to": 1.2}, {"type": "hero", "lines": ["*yet*"], "place": "chest", "at": 1.92}]},
+  {"id": "掉下", "src": "弹指_掉下.mp4", "map": [[0, 0], [3.81, 3.81]], "beats": 8, "cut": "cut", "ai": true, "hype": 1, "hit": [{"on": 0, "power": 0.35, "glitch": 0, "light": 0}, {"on": 2, "power": 0.7, "glitch": 0, "light": 0.2}], "text": [{"type": "hero", "lines": ["level", {"count": [50, 0], "sec": 0.6, "fmt": "{}", "role": "key"}], "x": 0.5, "y": 0.36, "at": 0.32, "to": 1.75}]},
+  {"id": "起楼", "src": "起楼.mp4", "beats": 4, "cut": "join", "ai": true, "hype": 1, "text": [{"type": "hero", "lines": [{"count": [0, 50], "sec": 1.4, "fmt": "{}", "role": "key"}, "levels"], "place": "top", "at": 0.35}]},
+  {"id": "名字", "src": "夜景.mp4", "beats": 4, "cut": "slam", "light": "white", "ai": true, "hype": 1, "text": [{"type": "hero", "lines": ["your", "*project*"], "place": "top", "on": 0}]},
+  {"id": "设施", "src": "飞_到泳池.mp4", "beats": 4, "ramp": "fly", "peak": 0.4, "cut": "join", "ai": true, "hype": 1, "text": [{"type": "hero", "lines": ["swimming", "*pool*"], "on": 2}]},
+  {"id": "叫人", "src": "结尾.mp4", "map": [[0, 7.335], [1.905, 9.24]], "beats": 4, "drift": 0, "cut": "flash", "light_power": 0.35, "ai": true, "text": [{"type": "around", "words": [[0.2, "get"], [0.6, "the"]]}, {"type": "hero", "lines": ["*floor plan*"], "place": "chest", "at": 1.1}]},
+  {"id": "片尾", "src": "弹指_烧开.mp4", "map": [[0, 0], [4.286, 4.286]], "beats": 9, "cut": "cut", "ai": true, "hype": 1, "hit": [{"on": 0, "power": 0.5, "glitch": 0, "light": 0}], "text": [{"type": "hero", "lines": ["your", "*project*"], "place": "top", "on": 2}]}
+ ],
+ "sound": {"lufs": -14.5}
+}

@@ -798,22 +798,22 @@ def settle(p, k, it, over=None):
     place = head：放在头后面（自动抠人）；chest：放在胸前；split：前面那行在头后面，重点在胸前；sky、top、mid……：放那里，上下挪一点避开屋顶。写了 x、y、top、bottom、ys 就照写的，只挑颜色。逐字的 talk 会自己避开脸。
     over = (第几秒, 到第几秒)：跨几个镜头不动的字，每个镜头都看过才决定。"""
     ty = it.get("type")
-    if ty not in ("hero", "talk") or it.get("track") or it.get("pin"):
+    if ty not in ("hero", "talk", "around") or it.get("track") or it.get("pin"):
         return it
     d, (W, H) = p["shots"][k], p.get("size", [1080, 1920])
     face = d.get("person") is True or d["_lips"]
     where, free = it.get("place"), not any(a in it for a in ("x", "y", "top", "bottom", "ys"))
     clean = {a: b for a, b in d.items() if not a.startswith("_") and a not in ("text", "cut", "hit", "bump", "mute", "hype")}
-    key = hashlib.md5(json.dumps(["v6", clean, d["_n"], {a: b for a, b in it.items() if a not in ("_off", "_from", "mute")}, ts.STYLES[ts.pick(it["style"])], over and [[a["src"], a.get("in"), a.get("span"), a.get("map"), a["_n"]] for a in p["shots"] if a.get("src") and a["_t"] < over[1] and a["_t"] + a["_n"] / p["fps"] > over[0]], "spot10"], ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()[:12]
+    key = hashlib.md5(json.dumps(["v9", clean, d["_n"], {a: b for a, b in it.items() if a not in ("_off", "_from", "mute")}, ts.STYLES[ts.pick(it["style"])], over and [[a["src"], a.get("in"), a.get("span"), a.get("map"), a["_n"]] for a in p["shots"] if a.get("src") and a["_t"] < over[1] and a["_t"] + a["_n"] / p["fps"] > over[0]], "spot10"], ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()[:12]
     f = p["_cache"] / f"spot-{key}.json"
     if not f.exists():
         s = Shot(p, k, bare=True)
         s.come = s.leave = ("cut",) + s.come[1:]
-        a, z = float(it.get("at", 0)), min(it.get("to", s.sec), s.sec)
+        a, z = float(it.get("at", 0)) + (it["words"][0][0] if ty == "around" else 0), min(it.get("to", s.sec), s.sec)
         if over:
             a, z = max(0., over[0] - d["_t"]), min(s.sec, over[1] - d["_t"])
         js = sorted({min(s.n - 1, max(0, round(x * s.fps))) for x in (a, (a + z) / 2, z - .1)})
-        man = s.rd.kind != "grow" and (where in ("head", "chest", "split") or face and (ty == "hero" or free))
+        man = s.rd.kind != "grow" and (ty == "around" or where in ("head", "chest", "split") or face and (ty == "hero" or free))
         if man:
             s.mats = mattes(s.rd.path, s.rd.start, s.count, p["_cache"])
         got = [s.picture(j) for j in js]
@@ -828,15 +828,19 @@ def settle(p, k, it, over=None):
         hd = head(got[len(got) // 2][1]) if man else None
         if hds and max(h[1] for h in hds) - min(h[1] for h in hds) > .10 * H:      # 这几秒里人忽远忽近（素材自己推近）：照最近那一格放，不然走近了字就贴到脸上
             hd = min(hds, key=lambda h: h[1])
+        if ty == "around":
+            f.write_text(json.dumps(ts.flank(it, W, H, who, hd, ims) if hd else {}))
+            return {**json.loads(f.read_text()), **it}
         o, st = {}, ts.STYLES[ts.pick(it["style"])]
         bw, bh = (ts.talk_wide(it, W, H), .02) if ty == "talk" else ts.block(it, W, H)
         x, y = ts.SPOT.get(where, (.5 if st["align"] != "left" else .085 + bw / 2, st["y"]))
         if free and hd and (ty == "talk" or where == "chest"):       # 下巴下面一点；镜头太近、胸口太低，就放头上面
             c = (hd[1] + 1.42 * hd[2]) / H + bh / 2
-            if ty == "talk" and c < .70:                             # 小字：从下巴下面往下找，整句落在同一种底上（一半在脖子、一半在领子，白字深字都读不到）
+            if ty == "talk" and c < .66:                             # 小字：从下巴下面往下找，整句落在同一种底上（一半在脖子、一半在领子，白字深字都读不到）
                 mix = lambda y_: (g := ts.ground(ims, .5, y_, bw, bh))["hi"] - g["lo"] + 260 * (y_ - c)
-                c = min(np.arange(c, min(c + .115, .71), .008), key=mix)
-            o = {"x": .5, "y": float(c if c < .71 else max(.10 + bh / 2, hd[1] / H - .03 - bh / 2))}
+                c = min(np.arange(c, min(c + .115, .67), .008), key=mix)
+            c = min(c, ts.LOW - bh / 2) if ty == "hero" and (hd[1] + 1.10 * hd[2]) / H + bh / 2 < ts.LOW - bh / 2 else c          # 太低就往上收，不盖下巴
+            o = {"x": .5, "y": float(c if c < (.67 if ty == "talk" else ts.LOW) else max(.10 + bh / 2, hd[1] / H - .03 - bh / 2))}
         elif free and hd and where == "split" and (ys := ts.split(it, W, H, who, hd)):
             o = {"x": .5, "ys": [round(float(v), 4) for v in ys]}
         elif free and hd and where in ("head", "split"):
@@ -860,6 +864,8 @@ def settle(p, k, it, over=None):
         t.write_text(json.dumps(o))
         os.replace(t, f)
     o = json.loads(f.read_text())
+    if ty == "around":
+        return {**o, **it}
     it = {**it, **{a: o[a] for a in ("x", "y", "ys", "size", "behind") if a in o}, "_busy": o["busy"]}
     if o.get("neg") and "fill" not in it and "ink" not in it:
         it["_neg"] = o["neg"]
@@ -886,14 +892,14 @@ def label(p, s):
 
 def note_y(p, s):
     """标注放多高。选了字款的片，大字都在上半部，标注就放左下角（账号名和文案的上面），不会撞到。"""
-    return s.get("note_y", p.get("note_y", .778 if p.get("style") or any(q.get("type") == "poster" for q in s.get("text", [])) else .142))
+    return s.get("note_y", p.get("note_y", .778 if any(q.get("type") == "poster" for q in s.get("text", [])) else .70 if p.get("style") else .142))
 
 
 def words_of(p, k, it):
     """一项大字 → 一个个摆好位置的词。"""
     if it.get("type") not in LAYOUT:
         return [it]
-    q = list(LAYOUT[it["type"]](settle(p, it.get("_from", k), it) if it["type"] in ("hero", "talk") else it, *p.get("size", [1080, 1920])))
+    q = list(LAYOUT[it["type"]](settle(p, it.get("_from", k), it) if it["type"] in ("hero", "talk", "around") else it, *p.get("size", [1080, 1920])))
     return [{**w, "_off": it["_off"]} for w in q] if "_off" in it else q
 
 
