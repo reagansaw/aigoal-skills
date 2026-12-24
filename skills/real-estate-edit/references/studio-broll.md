@@ -18,6 +18,9 @@ agent 通常只有几张示范单位照片、一张效果图、一份 brochure�
 | 一张夜景 | 灯在流、云在走的 5 秒航拍（`alive`，只给头一格） | 3 点 |
 | 真的城市照片，加一张楼的设计 | 把这栋楼放进真的城市里（`similar`），再倒回白天、空地 | 一张 0.13 点 |
 | 主持人的样子加一段声音 | 会讲话的主持人，嘴对得上（`talk`） | 7–10 秒 5 点 |
+| 一段有人的影片 | 没有人的空镜（`nobody`），给闪现、闪走用，看 [people.md](people.md) | 一张 0.13 点 |
+| 一张示范单位的照片 | 清空的房间（`bare`）加分件图（`parts`），剪出家具一件一件飞进来，看 [furnish.md](furnish.md) | 两张 0.26 点 |
+| 一张真的空房照片 | 放家具进去（`furnished`），一定要标「效果示意」 | 一张 0.13 点 |
 | 角色卡加一段声音 | 坐着讲的 AI 数字人、podcast，看 [podcast-ip.md](podcast-ip.md) | 图 0.13 点，10 秒 5 点 |
 | 配乐 | AI Music（就是 Suno），六种味道照字款配，一款两个版本，长度会比你写的短一点。看 [music.md](music.md) | 0.37 点 |
 
@@ -35,7 +38,7 @@ python3 "$S" run   素材单.json 空地 四成 封顶 傍晚 --go
 python3 "$S" run   素材单.json 起楼1 起楼2 起楼3 --go
 ```
 
-不写 `--go` 就只试跑，不扣点。素材单有两份范例：一镜到底、站和站飞过去的 [job-example-fly.json](../assets/job-example-fly.json)，照片裁两次的 [job-example.json](../assets/job-example.json)：
+不写 `--go` 就只试跑，不扣点。素材单有三份范例：空镜、空房、分件图的 [job-example-glow.json](../assets/job-example-glow.json)，一镜到底、站和站飞过去的 [job-example-fly.json](../assets/job-example-fly.json)，照片裁两次的 [job-example.json](../assets/job-example.json)：
 
 ```json
 {"name": "房地产 · 素材 · 【项目名】",

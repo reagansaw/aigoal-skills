@@ -98,7 +98,7 @@ def face(role, cjk, wght, px):
 
 class Word:
     """一行字。width = 占画面宽多少像素；cap = 大写字母（或汉字）有多高；px = 直接给字号。三选一。
-    it = 斜体：那款字有真的斜体就用真的，没有就推斜 11 度。hollow = 空心，写线有多粗（字号的几分之几，0.02 左右）。"""
+    it = 斜体：那款字有真的斜体就用真的，没有就推斜 11 度。hollow = 空心，写线有多粗（字号的几分之几，0.02 左右）；写负数就是实心、胖一圈（刚好盖满同样粗的空心字，中间不会有一条缝）。"""
 
     def __init__(self, text, font="round", wght=900, it=False, track=0., width=None, cap=None, px=None, zh=.92, tab=False, hollow=0.):
         if it is True and font + "_it" in FACES and not any(map(is_cjk, text)):
@@ -132,13 +132,13 @@ class Word:
                 off = 0
             l, t, r, b = f.getbbox(ch, anchor="ls")
             if r > l and b > t:
-                k = max(1, round(hollow * px)) if hollow else 0      # 空心：外面那一圈描边，减掉里面
+                k = max(1, round(abs(hollow) * px)) if hollow else 0  # 空心：外面那一圈描边，减掉里面
                 im = [Image.new("L", (r - l + 2 + 2 * k, b - t + 2 + 2 * k), 0) for _ in range(2 if k else 1)]
                 ImageDraw.Draw(im[0]).text((1 + k - l, 1 + k - t), ch, fill=255, font=f, anchor="ls")
                 m = np.asarray(im[0], np.float32) / 255
                 if k:
                     ImageDraw.Draw(im[1]).text((1 + k - l, 1 + k - t), ch, fill=255, font=f, anchor="ls", stroke_width=k)
-                    m = np.clip(np.asarray(im[1], np.float32) / 255 - m, 0, 1)
+                    m = np.clip(np.asarray(im[1], np.float32) / 255 - (m if hollow > 0 else 0), 0, 1)
                 out.append((m, round(x + off) + l - 1 - k, t - 1 - k))
                 asc, desc = max(asc, -t + 2), max(desc, b + 2)
             cap = max(cap, -f.getbbox("国" if cj else "H", anchor="ls")[1])
@@ -258,6 +258,61 @@ def draw(frame, word, M, fill=("solid", WHITE), *, state=None, op=1., person=Non
     roi += (F - roi) * al
     frame[y0:y1, x0:x1] = np.clip(roi, 0, 255).astype(np.uint8)
     return frame
+
+
+def lamp(c, ev):
+    """灯亮过头是什么颜色：像相机曝光加 ev 级。红会变橙、再变黄，不会变粉红；蓝会变浅青。"""
+    v = (np.maximum(hexbgr(c)[::-1], 10) / 255.) ** 2.2 * 2. ** ev
+    over = np.maximum(v - 1, 0).sum()                            # 爆掉的那一份漏到旁边的颜色
+    v = np.clip(v + over * np.array([.05, .10, .035]), 0, 1) ** (1 / 2.2)
+    return "#%02x%02x%02x" % tuple(int(round(x * 255)) for x in v)
+
+
+def bloom(frame, word, M, colour, power=1., *, state=None, person=None, keep=None, streak=0.):
+    """字会发光：贴着字一圈亮的，再散开一大片，把旁边的墙和天空也染到一点点颜色。power 1 = 平时，2.5 以上 = 刚点亮那一下。
+    person：字在人后面，人身上只沾到一点光。streak：0–1，点亮那一下左右拉出去的一条光。"""
+    if power <= .02:
+        return frame
+    H, W = frame.shape[:2]
+    z = 6
+    w, h = W // z, H // z
+    S_ = np.diag([1 / z, 1 / z, 1.])
+    A, Ms = word.full if state is None else word.alpha(state), M if isinstance(M, (list, tuple)) else [M]
+    Ms = Ms[::max(1, len(Ms) // 4)]
+    k = float(np.sqrt(abs(np.linalg.det(np.asarray(Ms[0], np.float64)[:2, :2]))))
+    if k < z:                                                    # 缩这么多会漏掉细的笔画，先糊一下再缩
+        A = cv.GaussianBlur(A, (0, 0), max(.6, z / max(.2, k) * .35))
+    a = sum(cv.warpPerspective(A, S_ @ np.asarray(m, np.float64), (w, h), flags=cv.INTER_LINEAR) for m in Ms) / len(Ms)
+    if a.max() < .01:
+        return frame
+    near, mid, far = (cv.GaussianBlur(a, (0, 0), W / z * r) for r in (.010, .034, .105))
+    g = near * .80 + mid * .85 + far * .95
+    if streak:
+        g = g + cv.GaussianBlur(cv.GaussianBlur(a, (0, 0), 1.2), (0, 0), sigmaX=W / z * .16, sigmaY=.8) * 1.6 * streak
+    c, hot = hexbgr(colour) / 255, hexbgr(lamp(colour, 1.1)) / 255
+    k = np.clip(near * .8 * power / 2.4, 0, 1)[..., None]        # 贴着字的那一圈最亮，颜色跟着往上走
+    L = np.clip(g[..., None] * power * .46, 0, 1.2) * (c + (hot - c) * k)
+    tint = np.clip((mid * .8 + far) * power * .30, 0, .55)[..., None] * (1 - c / max(.01, float(c.max())))        # 白墙再加光也看不出，要减掉别的颜色才会染到
+    L, tint = (cv.resize(v, (W, H), interpolation=cv.INTER_LINEAR) for v in (L, tint))
+    if person is not None:
+        v = (1 - .72 * person)[..., None]
+        L, tint = L * v, tint * v
+    if keep is not None:
+        v = (.35 + .65 * keep)[..., None]
+        L, tint = L * v, tint * v
+    f = frame.astype(np.float32) * (1 - tint)
+    frame[:] = np.clip(255 - (255 - f) * (1 - np.clip(L, 0, 1)) + .5, 0, 255).astype(np.uint8)
+    return frame
+
+
+def tip(word, p):
+    """字往后倒下去：底边不动，上面越走越远。p 0 = 站着，1 = 躺平。回传一个 3×3，乘在字自己的坐标上。"""
+    a = clamp(p) * math.pi / 2
+    y0, h = float(word.base), max(1., float(word.cap))
+    cx = word.pad + word.ink_w / 2
+    d = 2.2 * h                                                  # 眼睛离字多远
+    P = np.array([[1, 0, 0], [0, math.cos(a), 0], [0, -math.sin(a) / d, 1]], np.float64)
+    return T2(cx, y0) @ P @ T2(-cx, -y0)
 
 
 def hush(frame, parts, wide=.10):

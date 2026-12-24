@@ -15,7 +15,7 @@ MIRROR = dict(flags=cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT_101)
 WAY = {"push": (1, 0, 0, 0), "pull": (-1, 0, 0, 0), "whip_l": (.12, 0, -1, 0), "whip_r": (.12, 0, 1, 0), "whip_u": (.12, 0, 0, -1), "whip_d": (.12, 0, 0, 1),
        "roll": (.45, .8, 0, 0), "roll_l": (.45, -.8, 0, 0), "bank_l": (.35, -.35, -.75, 0), "bank_r": (.35, .35, .75, 0)}
 ALIAS = {"dive": "push", "spin": "roll", "bulge": "push", "smash": "slam"}
-STILL = ("cut", "flash", "wipe", "join", "slam")            # 这几种没有「冲出去」：硬切、过亮、直边扫过、看不见的接、重击
+STILL = ("cut", "flash", "wipe", "join", "slam", "appear", "vanish", "swap", "pillar")            # 这几种没有「冲出去」：硬切、过亮、直边扫过、看不见的接、重击、人闪现、人闪走、人不动换地方、柱子扫过
 SLAM = np.cumsum([0, .023, .054, .093, .104, .073, .035, .007, 0]) / .389             # 重击前的推近：先慢、中间快、再收
 # 重击之后画面上下怎么晃（每 1/30 秒，单位：画面宽）
 SHAKE = np.array([0, -.030, .060, .085, .110, .118, .111, .087, .058, .033, .015, .002, -.003, -.004, .001, .004, 0])
@@ -325,3 +325,48 @@ def lens(im, p):
     gx, gy = _grid(W, H)
     k = 1 - .55 * p * (gx * gx + gy * gy) / 1.3
     return cv.remap(im, cv.resize(gx * k * H / 2 + W / 2, (W, H)), cv.resize(gy * k * H / 2 + H / 2, (W, H)), cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT_101)
+
+
+def bubble(im, at, r, p):
+    """画面里有一个圆的地方鼓起来，像隔着一颗水珠看。at = 中心，r = 半径（画面宽的几成），p = 鼓多少 0–1。"""
+    H, W = im.shape[:2]
+    cx, cy, R = at[0] * W, at[1] * H, r * W
+    x0, x1, y0, y1 = max(0, int(cx - R)), min(W, int(cx + R) + 1), max(0, int(cy - R)), min(H, int(cy + R) + 1)
+    if x1 - x0 < 8 or y1 - y0 < 8:
+        return im
+    x, y = np.meshgrid(np.arange(x0, x1, dtype=np.float32), np.arange(y0, y1, dtype=np.float32))
+    d = np.clip(((x - cx) ** 2 + (y - cy) ** 2) / R ** 2, 0, 1)
+    k = 1 - p * (1 - d) ** 2 * .8
+    im = im.copy()
+    z = cv.remap(im, cx + (x - cx) * k, cy + (y - cy) * k, cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT_101)
+    rim = np.exp(-((np.sqrt(d) - .93) / .05) ** 2)[..., None] * (d < 1)[..., None] * p * 34                  # 边上一圈很淡的亮
+    im[y0:y1, x0:x1] = np.clip(z + rim, 0, 255).astype(np.uint8)
+    return im
+
+
+def wobble(im, p):
+    """整个画面鼓一下、缩一下：p > 0 中间鼓出来，p < 0 中间凹进去。四角不会露边。"""
+    if abs(p) < .004:
+        return im
+    H, W = im.shape[:2]
+    gx, gy = _grid(W, H)
+    d = np.minimum(1, (gx * gx + gy * gy) / 1.32)
+    k = 1 - max(0, -p) * .5 - p * (1 - d) * .55
+    return cv.remap(im, cv.resize(gx * k * H / 2 + W / 2, (W, H)), cv.resize(gy * k * H / 2 + H / 2, (W, H)), cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT_101)
+
+
+def pillar(im, u, one, dark=(38, 46, 58), way=1):
+    """一根很近的柱子（或一面暗的墙边）从镜头前面扫过去。u = 离刀口几成：−1 还没进来，0 刚好盖满，1 走光了。one = 一格走多少。way = 1 从左到右。"""
+    H, W = im.shape[:2]
+    x = np.arange(W, dtype=np.float32) / W
+    x = x if way > 0 else 1 - x
+    m = np.zeros(W, np.float32)
+    for k in range(9):                                                        # 快门开着的时候它一直在走，边是糊的
+        c = .5 + (u + one * .7 * k / 8) * 1.45
+        m += np.clip((.70 - np.abs(x - c)) / .15, 0, 1) / 9
+    m = (m * m * (3 - 2 * m))[None, :, None]
+    if m.max() < .004:
+        return im
+    stripe = 1 + .42 * np.sin(np.arange(W, dtype=np.float32) / W * 26 - u * 1.45 * 26 * way)[None, :, None]                 # 一条一条的木板，跟着它一起走
+    lit = np.linspace(1.25, .75, H, dtype=np.float32)[:, None, None]
+    return np.clip(im * (1 - m) + np.array(dark, np.float32) * stripe * lit * m + .5, 0, 255).astype(np.uint8)

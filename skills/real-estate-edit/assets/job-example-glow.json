@@ -1,0 +1,31 @@
+{
+ "name": "房地产 · 闪现和装修 · 【项目名】",
+ "_说明": [
+  "配 plan-example-glow.json 用：档名跟那一份的 src 一样。照片和影片的路径相对这一份。这里只有空镜、空房、分件图、主持人，楼和设施的影片看 job-example-fly.json。",
+  "空镜一定从主持人开口那段影片里拿一格来做，at 写他不见以前、或者刚出现的那一秒。站远、站近是两个取景，要两张。",
+  "分件图的 pieces 用英文写，一样写一个，次序随便，颜色脚本自己分。两样东西一定要一起动的，写成一个：the sofa with its cushions。",
+  "跑完把 studio/出片/ 里的图放进 素材/，再跑 furnish.py 看每一件有没有分开。",
+  "手上只有一张真的空房照片：用 furnished 放家具，画面一定要标 Artist's impression。",
+  "图一张 0.13 点。这一份 7 张图 0.91 点，主持人那段 8 秒 5 点。"
+ ],
+ "work": "studio",
+ "view": "street",
+ "images": [
+  {"id": "空镜远", "stage": "nobody", "from": {"clip": "素材/讲话.mp4", "at": 3.8}},
+  {"id": "空镜近", "stage": "nobody", "from": {"clip": "素材/讲话.mp4", "at": 4.4}},
+  {"id": "空镜池边", "stage": "nobody", "from": {"clip": "素材/讲位置.mp4", "at": 0}},
+  {"id": "空客厅", "stage": "bare", "from": "素材/客厅.jpg"},
+  {"id": "分件客厅", "stage": "parts", "from": "素材/客厅.jpg", "pieces": ["the sofa with its cushions", "the coffee table with everything on it", "the rug on the floor", "the dining table with everything on it", "the dining chairs", "the hanging lamp above the dining table", "the television", "the standing lamp", "the vase"]},
+  {"id": "空主人房", "stage": "bare", "from": "素材/主人房.jpg"},
+  {"id": "分件主人房", "stage": "parts", "from": "素材/主人房.jpg", "pieces": ["the bed frame with mattress, headboard and blanket", "the pillows and cushions", "the rug on the floor", "the bedside table", "the lamp on the bedside table"]}
+ ],
+ "clips": [
+  {"id": "讲位置", "move": "talk", "who": ["素材/主持人池边.png"], "voice": "素材/主持人声音.mp3", "sec": 8, "lang": "English with a light Malaysian Chinese accent", "tone": "calm, confident, brisk, a little playful, not shouting", "shots": [
+   {"cam": "Waist up at eye level, exactly like @image1, locked-off camera, no push in. The person stays on the same spot in the middle of the picture; the space above the head and on both sides stays empty", "say": [
+    [0.2, 2.3, "Walk to 【车站】, about nine hundred and ninety nine metres.", "one finger points down to the ground, elbow close to the body"],
+    [2.8, 4.6, "Another ninety nine, 【商场】.", "small tilt of the head"],
+    [5.0, 6.9, "Then 【市区】, estimated nine minutes.", "chin up a little, half smile, then holds the smile and stays still"]
+   ]}
+  ]}
+ ]
+}

@@ -45,6 +45,14 @@ STAGE = {
     "door": "Make a new photograph of the same room at the same moment, taken from further back with an ultra-wide lens. The camera now stands low, just outside the room, right behind an open doorway: the dark door frame is very close to the lens and fills the left and the right edge of the picture, out of focus. "
             "Through the doorway you see exactly the same room: the same furniture in the same places, the same materials, the same window and view, the same light. Nothing is added to the room and nothing is taken away. Realistic interior photo, natural colour, no text, no people.",
     "day": SAME.replace("same light. Only the building plot changes. ", "") + "Every building stays finished and identical. Only the time of day changes to a clear late afternoon: soft blue sky with light clouds, warm low sun from one side, long shadows, no lamps, no light trails, normal traffic on the roads. Realistic aerial photo.",
+    "nobody": "Remove the person from this photograph completely, together with the person's shadow and reflection. Where the person stood you see exactly what is behind: the same floor, walls, furniture, water and light, with every line and pattern continuing. "
+              "Everything else stays exactly as it is: the same camera position, the same lens, the same framing, the same objects in the same places, the same colours and the same light. Nobody is in the picture. No new objects, no text.",
+    "bare": "The same photograph of the same room: same camera position, same lens, same framing, same light. Take away everything that is not built in: sofas, tables, chairs, beds, rugs, curtains, cushions, television, pictures, plants, standing lamps, hanging lamps and every small object. "
+            "What stays, exactly where it is now and in the same material: walls, wall panels, floor, ceiling, light strips in the ceiling and the walls, windows, doors, built-in cabinets, staircase and railings. The floor and the walls where the furniture stood are clean and continue naturally. Realistic photo of an empty, newly handed over home. No people, no text.",
+    "parts": "Turn this photograph into a flat colour map of its furniture. Same camera, same framing, every outline exactly where it is in the photograph. Paint each of these things as one solid flat colour with hard edges, no shading, no texture, no gradient: {what}. "
+             "Everything else, the floor, the walls, the ceiling, the windows, the doors and all built-in cabinets, is pure solid black #000000. Where one thing stands in front of another, the front one keeps its whole shape. No text, no legend, no outlines.",
+    "furnished": "The same photograph of the same empty room: same camera position, same lens, same framing, same light. The walls, the floor, the ceiling, the windows and the doors stay exactly as they are. Add furniture that fits the real size of the room: {what}. "
+                 "Every piece stands firmly on the floor with a soft natural shadow, nothing blocks a door or a window. Realistic interior photo of a finished show home, no people, no text.",
     "night": SAME.replace("same light. Only the building plot changes. ", "") + "The building stays finished and identical. Only the time of day changes to blue hour just after sunset: deep blue sky, warm lights in many windows, pool and landscape lights on, soft car light trails on the road. Realistic aerial photo.",
 }
 LOW = {      # 排屋、半独立、店屋：素材单写 "low_rise": true
@@ -229,6 +237,28 @@ class Job:
             yield side, photo, (v.get("box") if isinstance(v, dict) else None) or c.get(side) or m[side]
 
 
+PAINT = {"red": "#ff0000", "green": "#00ff00", "blue": "#0000ff", "yellow": "#ffff00", "magenta": "#ff00ff", "cyan": "#00ffff", "orange": "#ff8000", "purple": "#8000ff", "white": "#ffffff", "grey": "#808080"}      # 分件图：一件家具一个颜色，照这个次序派
+
+
+def painted(names):
+    if len(names) > len(PAINT):
+        raise SystemExit(f"分件图最多 {len(PAINT)} 件，现在写了 {len(names)} 件。小件的并进大件（杯子、书跟桌子一起）")
+    return ", ".join(f"{n} = pure {c} {PAINT[c]}" for n, c in zip(names, PAINT))
+
+
+WHERE = "a comfortable sofa with cushions, a low coffee table on a rug, a dining table with chairs, a pendant lamp above it, a television on a low cabinet, one picture on the wall and one tall plant"
+
+
+def pic(J, i, r):
+    """图片那一格要参考的图：一张档案，或影片的某一格 {"clip": 档案, "at": 秒}。"""
+    if isinstance(r, dict):
+        f = J.work / "裁图" / f"{i['id']}_源.jpg"
+        im = frame_of(J.base / r["clip"], r.get("at", 0))
+        cv.imencode(".jpg", im, [1, 96])[1].tofile(str(f))
+        return f
+    return J.work / "裁图" / f"{i['id']}_底.jpg" if i.get("stage") == "finish" else J.base / r
+
+
 def do_crop(J):
     rows, warn = [], []
     for c in J.clips:
@@ -281,23 +311,23 @@ def do_build(J):
         add(i, "fileUpload", x, y, label, "agent 给的真照片", **upload(f, J.book["uploads"]))
         J.keep()
         return i
-    need = [J.work / "裁图" / f"{i['id']}_底.jpg" if i.get("stage") == "finish" else J.base / r for i in J.images for r in ([i["from"]] if isinstance(i.get("from"), str) else i.get("from", [])) if not r.startswith("@")]
+    from_of = lambda i: i["from"] if isinstance(i.get("from"), list) else [i["from"]] if i.get("from") else []
+    need = [pic(J, i, r) for i in J.images for r in from_of(i) if not str(r).startswith("@")]
     need += [J.work / "裁图" / f"{c['id']}_{side}.jpg" for c in J.clips for side, _, box in J.ends(c) if box is not None] + [J.base / r for c in J.clips for r in [*c.get("who", []), *([c["voice"]] if c.get("voice") else [])] if not r.startswith("@")]
     with cf.ThreadPoolExecutor(5) as ex:                            # 先一起传上去，下面再一格一格放
         list(ex.map(lambda f: upload(f, J.book["uploads"]), {hashlib.md5(f.read_bytes()).hexdigest(): f for f in need}.values()))
     J.keep()
     for k, i in enumerate(J.images):
         y, refs = k * 460, []
-        for n, r in enumerate(x for x in ([i["from"]] if isinstance(i.get("from"), str) else i.get("from", []))):
-            if r.startswith("@"):
+        for n, r in enumerate(from_of(i)):
+            if str(r).startswith("@"):
                 refs.append(r[1:])
             else:
-                f = J.work / "裁图" / f"{i['id']}_底.jpg" if i.get("stage") == "finish" else J.base / r
-                refs.append(up(f"up_{i['id']}_{n}", f, 0, y + n * 200, f"真照片 · {i['id']}"))
+                refs.append(up(f"up_{i['id']}_{n}", pic(J, i, r), 0, y + n * 200, f"真照片 · {i['id']}"))
         i["_refs"] = refs
     for k, i in enumerate(sorted(J.images, key=lambda q: any(r in kinds for r in q["_refs"]))):
         y, wait = k * 460, [r for r in i["_refs"] if r in kinds]
-        add("t_" + i["id"], "textInput", 380, y, f"{i['id']} · 提示词", "改字就改这里", text=fill(i.get("prompt") or seen_from((LOW if J.d.get("low_rise") and i["stage"] in LOW else STAGE)[i["stage"]], J.street)))
+        add("t_" + i["id"], "textInput", 380, y, f"{i['id']} · 提示词", "改字就改这里", text=fill(i.get("prompt") or seen_from((LOW if J.d.get("low_rise") and i["stage"] in LOW else STAGE)[i["stage"]], J.street), painted(i["pieces"]) if i.get("stage") == "parts" else i.get("what", WHERE)))
         add(i["id"], "aiImage", 760, y, f"图 · {i['id']}", f"等「{'、'.join(wait)}」出来再跑" if wait else "🟢 可以先跑", model="nano-banana-3", resolution="1K", aspectRatio="9:16", imageInputCount=len(i["_refs"]), nb3Background="opaque", status="idle")
         link("t_" + i["id"], i["id"], "prompt")
         cost[i["id"]] = POINTS["image"]
@@ -402,6 +432,23 @@ def verify(J, c, f):
         print("  ✓ 跟给它的图对得上：" if good else "  ✗ 没有照给它的图走，这段不要用：", "，".join(say), "" if good else "。通常是提示词写的角度跟图不一样，看 references/studio-broll.md 的「会出事的地方」", flush=True)
 
 
+def same_angle(J, c, f):
+    """拿掉人、清空家具、放家具：角度一定要跟原来那张一样，不然接起来房间会跳。"""
+    r = c["from"][0] if isinstance(c["from"], list) else c["from"]
+    want = next(iter((J.work / "出片").glob(str(r)[1:] + ".*")), None) if str(r).startswith("@") else pic(J, c, r)
+    if want and pathlib.Path(want).exists():
+        got, was = imread(f), imread(want)
+        px, n = drift(got, was)
+        ok = px <= 25 and n >= 25
+        if not ok:                                                       # 白墙、木地板太素，对得上的点不够多：改看墙线、门框、灯槽有没有移动
+            g = [cv.GaussianBlur(cv.cvtColor(cv.resize(x, (270, 480), interpolation=cv.INTER_AREA), cv.COLOR_BGR2GRAY), (0, 0), 1.2).astype(np.float32) for x in (got, was)]
+            e = [np.minimum(cv.magnitude(cv.Sobel(x, cv.CV_32F, 1, 0), cv.Sobel(x, cv.CV_32F, 0, 1)), 60) for x in g]
+            (dx, dy), sure = cv.phaseCorrelate(e[0], e[1], cv.createHanningWindow((270, 480), cv.CV_32F))
+            far = float(np.hypot(dx, dy))                                    # 不同的画面会差几十格，刚好落在两格以内的，把握小一点也算
+            px, ok = far * W / 270, sure > .12 and far < 4 or sure > .025 and far < 2
+        print(f"  ✓ 角度跟原来那张一样（差 {px:.0f} 像素，剪的时候会自己对准）" if ok else "  ✗ 角度变了，这张不要用，换一张清楚一点的原图再出一次", flush=True)
+
+
 def do_get(J, wait=540):
     t0, out = time.time(), J.work / "出片"
     while True:
@@ -420,6 +467,9 @@ def do_get(J, wait=540):
                     for c in J.clips:
                         if c["id"] == i:
                             verify(J, c, f)
+                    for c in J.images:
+                        if c["id"] == i and c.get("stage") in ("nobody", "bare", "furnished", "parts"):
+                            same_angle(J, c, f)
                 seen.append(i)
             elif st == "failed":
                 print("✗", n.get("title") or i, str(g.get("error"))[:300], flush=True)

@@ -1,5 +1,6 @@
 """整支片的声音：人声 + 音乐 + 音效，混成一条 wav。给 film.py 用。
-规矩：转场的声音最响那一刻对准切点；字一出现同一格就响；讲话的段落音乐退下去、拿掉低音。写了 hype 的镜头鼓全开，有人讲话只退 7 分贝、低音鼓留着，观众才感觉得到卡点。
+规矩：转场的「呼」最响那一刻在切点前面一点点，切到的时候刚好收完；字一出现同一格就响；讲话的段落音乐退下去、拿掉低音。写了 hype 的镜头鼓全开，有人讲话只退 7 分贝、低音鼓留着，观众才感觉得到卡点。
+大小声照耳朵听到的算：每一声先量它最响的那 0.1 秒，再调到「比人声小几分贝」（下面的 LEVEL）。参考片的转场只比人声小 0–5，跟着安静一下，所以很有力。
 音效先用你给的 sfx_dir（例如剪映的 lg-*.mp3），没写就用 video-craft 自带的，都没有才用这里合成的。"""
 import pathlib
 import subprocess
@@ -17,10 +18,17 @@ ROLES = {
     # 字款自己配的：轻轻放下、扎实一下、很深一声、灯管亮、字甩进来、很轻一点、前面那一口气
     "land": ["lg-impact-light.", "lg-dong2.", "thud."], "punch": ["lg-stamp.", "lg-fist.", "punch."], "deep": ["lg-filmdong.", "lg-dong-film.", "suspense_hit."], "neon": ["lg-scan.", "lg-techshow.", "sweep_light."],
     "swish": ["lg-sou.", "lg-shua.", "swish."], "tap": ["lg-click.", "lg-gameclick.", "tap."], "air": ["lg-hu.", "lg-wind.", "whoosh_short."],
+    # 照参考片量出来、自己合成的（档名用 suck.、zap.…… 开头，放进 sfx_dir 就会用你的）
+    "suck": ["suck."], "zap": ["zap."], "glow": ["glow."], "blip": ["blip."], "puff": ["puff."], "card": ["card."], "knock": ["knock."], "sweep": ["sweep."],
 }
-ONSET = {"boom", "hit", "type", "pop", "tick", "ding", "flash", "build", "scan", "shine", "glitch", "land", "punch", "deep", "neon", "tap"}      # 一开始就响的；其他的是「呼」一声，对准最响那一刻
-LEVEL = {"whoosh": -15, "whoosh2": -15, "swipe": -17, "spin": -14, "zoom": -15, "boom": -10, "flash": -17, "hit": -14, "slide": -17, "type": -22, "pop": -19, "tick": -25, "ding": -17, "scan": -21, "shine": -20, "build": -17, "glitch": -17, "rise": -19, "fly": -13, "land": -13, "punch": -13, "deep": -13, "neon": -21, "swish": -18, "tap": -24, "air": -19}
-FREE = ("tick", "glitch", "rise", "air", "tap")                                                          # 垫在旁边的，跟重的那一声一起响，不算太挤
+ONSET = {"boom", "hit", "type", "pop", "tick", "ding", "flash", "build", "scan", "shine", "glitch", "land", "punch", "deep", "neon", "tap", "zap", "glow", "blip", "puff", "knock"}      # 一开始就响的；其他的是「呼」一声，对准最响那一刻
+VOICE = -9.6                                                                                              # 人声调到 −16 LUFS 以后，讲话响的那 0.1 秒大约在这里
+# 比人声小几分贝。转场、砸下来最大；字中间；一点点的嘟、嗒最小
+LEVEL = {"suck": -1, "boom": -2, "spin": -4, "whoosh": -5, "zoom": -5, "whoosh2": -6, "fly": -6, "card": -6, "hit": -7, "punch": -7, "deep": -7, "land": -8, "swipe": -8, "flash": -8, "puff": -8, "rise": -8, "slide": -10, "swish": -10, "build": -10, "glow": -11,
+         "glitch": -12, "ding": -13, "scan": -14, "shine": -14, "air": -14, "sweep": -14, "zap": -14, "neon": -15, "knock": -15, "pop": -18, "blip": -19, "tap": -22, "type": -22, "tick": -25}
+EARLY = {"whoosh": .085, "whoosh2": .085, "spin": .085, "zoom": .085, "swipe": .06, "flash": .03}         # 转场：最响那一刻在切点前几秒
+BODY = {"whoosh", "whoosh2", "spin", "zoom", "fly", "swipe", "slide", "card"}                             # 「呼」底下要垫一层低音，不然很虚
+FREE = ("tick", "glitch", "rise", "air", "tap", "blip", "puff", "knock", "zap", "sweep", "shine")                                                          # 垫在旁边的，跟重的那一声一起响，不算太挤
 
 
 class Lost(SystemExit):
@@ -41,8 +49,103 @@ def read(path, a=0., d=None, rate=R, af=None):
     return np.frombuffer(r.stdout, np.float32).reshape(-1, 2).copy()
 
 
-def synth(role):
+def heard(x):
+    """耳朵听到多大声：最响的那 0.1 秒（K 加权：低音打折、高音加一点），分贝。"""
+    x = x.mean(1) if x.ndim > 1 else x
+    n = len(x) + R // 5
+    f = np.fft.rfftfreq(n, 1 / R)
+    q = (f / 38.1) ** 2
+    w = np.minimum(q / np.sqrt((1 - q) ** 2 + 4 * q + 1e-9), 1.2) * 10 ** (.2 / (1 + (1500 / np.maximum(f, 1)) ** 4))
+    c = np.cumsum(np.concatenate([[0.], np.fft.irfft(np.fft.rfft(x, n) * w, n) ** 2]))
+    return 10 * np.log10((c[R // 10:] - c[:-(R // 10)]).max() / (R // 10) + 1e-12)
+
+
+def band(n, lo, hi, seed=1):
+    """只有 lo 到 hi 赫兹的风声，两边慢慢收。"""
+    f = np.fft.rfftfreq(n, 1 / R)
+    k = 1 / (1 + (lo / np.maximum(f, 1)) ** 6) / (1 + (f / hi) ** 6)
+    x = np.fft.irfft(np.fft.rfft(np.random.default_rng(seed).normal(0, 1, n)) * k, n)
+    return x / (np.abs(x).max() + 1e-9)
+
+
+def made(role, i=0):
+    """照参考片的频谱做的声音。i = 第几次用：小字的嘟、家具落地每次音高不一样，不会像机器。"""
+    T = lambda d: np.arange(int(d * R)) / R
+    if role == "suck":                                            # 人不见：低音和风一起涨上来，不见那一刻整个断掉
+        d = .62
+        t = T(d)
+        u = t / d
+        low = band(len(t), 45, 230, 3) + .8 * np.sin(2 * np.pi * np.cumsum(np.interp(u, [0, 1], [48, 128])) / R)
+        a, b, c = band(len(t), 500, 1500, 5), band(len(t), 1500, 5000, 6), band(len(t), 4000, 11000, 7)
+        x = low * u ** 1.7 + 1.0 * (a * (1 - u) + b * u) * u ** 2.4 + .65 * c * u ** 4
+        x *= np.minimum(1, (d - t) / .004)
+    elif role == "zap":                                           # 灯管接触不好：跟画面一样，亮两下、灭、再亮
+        t = T(.46)
+        gate = np.zeros(len(t))
+        for a, b, g in ((0, .034, 1.), (.067, .100, .9), (.167, .20, .5), (.215, .25, .45), (.268, .46, .30)):
+            m = (t >= a) & (t < b)
+            q = t[m] - a
+            gate[m] = g * np.minimum(1, q / .0015) * np.minimum(1, (b - a - q) / .003) * (.55 + .45 * (np.sin(2 * np.pi * 66 * q) > 0)) * np.exp(-q / (.12 if a > .26 else 9))
+        x = (.75 * np.sin(2 * np.pi * 8900 * t) * (1 + .5 * np.sin(2 * np.pi * 100 * t)) + .8 * band(len(t), 5200, 11000, 4) + .24 * np.sin(2 * np.pi * 1040 * t) + .07 * np.sign(np.sin(2 * np.pi * 100 * t))) * gate
+    elif role == "glow":                                          # 大字点亮：「嗡」一声通电，上面一点亮亮的，慢慢退
+        t = T(.75)
+        hum = sum(g * np.sin(2 * np.pi * f * t) for f, g in ((98, 1.), (196, .7), (294, .35), (588, .18)))
+        x = hum * np.exp(-t / .20) * np.minimum(1, t / .012) + .55 * band(len(t), 2600, 8000, 8) * np.exp(-t / .07) * np.minimum(1, t / .004) + .12 * np.sin(2 * np.pi * 1568 * t) * np.exp(-t / .22)
+    elif role == "blip":                                          # 胸前换小字：18 毫秒，一个音
+        t = T(.026)
+        x = np.sin(2 * np.pi * (1480, 1660, 1860, 1660)[i % 4] * t) * np.minimum(1, t / .0015) * np.exp(-np.maximum(0, t - .012) / .004)
+    elif role == "puff":                                          # 家具落地：闷闷的一下，带一点风
+        t = T(.26)
+        f0 = (92, 108, 82, 120, 98)[i % 5]
+        x = np.sin(2 * np.pi * np.cumsum(f0 * (.58 + .42 * np.exp(-t / .045))) / R) * np.exp(-t / .060) + .42 * band(len(t), 240, 1100, 9 + i % 5) * np.exp(-t / .034) + .14 * band(len(t), 2000, 6000, 20 + i % 5) * np.exp(-t / .020)
+        x *= np.minimum(1, t / .003)
+    elif role == "card":                                          # 卡片飞进来：先一口气，再「呼」
+        t = T(.46)
+        x = .30 * band(len(t), 1800, 5200, 11) * np.exp(-((t - .10) / .055) ** 2) + band(len(t), 420, 4200, 12) * np.exp(-((t - .29) / .062) ** 2)
+    elif role == "knock":                                         # 针插下去：木头敲一下
+        t = T(.09)
+        f = (610, 680, 560, 740)[i % 4]
+        x = np.sin(2 * np.pi * f * t) * np.exp(-t / .011) + .7 * np.sin(2 * np.pi * f * .5 * t) * np.exp(-t / .015) + .4 * band(len(t), 250, 1600, 13) * np.exp(-t / .005)
+        x *= np.minimum(1, t / .0008)
+    elif role == "sweep":                                         # 数字一个一个跑出来：一条从高滑到低的风
+        d = .42
+        t = T(d)
+        u = t / d
+        ks = [band(len(t), c * .82, c * 1.2, 30 + k) for k, c in enumerate((8000, 7000, 6000, 5000))]
+        x = sum(k * np.clip(1 - np.abs(u * 3 - j), 0, 1) for j, k in enumerate(ks)) * np.minimum(1, t / .03) * np.minimum(1, (d - t) / .08)
+    else:
+        return None
+    x = x / np.abs(x).max()
+    return np.stack([x, x], 1).astype(np.float32)
+
+
+def low(d=.34, peak=.24, seed=2):
+    """垫在「呼」底下的低音：涨上来，最响那一刻以后很快收掉。手机喇叭放不出太低的，所以 180 赫兹那边也有一点。"""
+    t = np.arange(int(d * R)) / R
+    e = np.where(t < peak, np.clip(t / peak, 0, 1) ** 1.8, np.exp(-np.maximum(0, t - peak) / .032))
+    x = (band(len(t), 45, 130, seed) + .75 * band(len(t), 120, 300, seed + 1)) * e * np.minimum(1, (d - t) / .01)
+    x = x / np.abs(x).max()
+    return np.stack([x, x], 1).astype(np.float32), int(peak * R)
+
+
+def sub(x, on):
+    """砸下来那一声如果没有低音（有些音效档只有中间），补一个往下掉的低音鼓。"""
+    X = np.abs(np.fft.rfft(x[on:on + R // 5].mean(1), R // 5)) ** 2
+    f = np.fft.rfftfreq(R // 5, 1 / R)
+    if X[(f > 35) & (f < 160)].sum() > .25 * X.sum():
+        return x
+    t = np.arange(int(.62 * R)) / R
+    y = np.sin(2 * np.pi * np.cumsum(46 + 74 * np.exp(-t / .055)) / R) * np.exp(-t / .17) * np.minimum(1, t / .002)
+    out = np.zeros((max(len(x), on + len(y)), 2), np.float32)
+    out[:len(x)] += x * 10 ** ((-3 - heard(x)) / 20)
+    out[on:on + len(y)] += (y * 10 ** ((-1.5 - heard(y)) / 20))[:, None]
+    return out
+
+
+def synth(role, i=0):
     """没有音效档时自己做一个。"""
+    if (x := made(role, i)) is not None:
+        return x
     g = np.random.default_rng(len(role))
     if role in ONSET:
         d, f0, f1, k, nz = {"boom": (.9, 95, 38, 5, .25), "hit": (.35, 150, 55, 11, .3), "build": (.3, 210, 90, 12, .5), "type": (.05, 2400, 1500, 70, .6), "tick": (.03, 3000, 2600, 110, .3), "pop": (.09, 520, 980, 34, .05),
@@ -87,10 +190,10 @@ class Bank:
 
     def get(s, role):
         c = [f for k in ROLES[role] for f in s.files if f.name.startswith(k) and f.suffix.lower() in (".mp3", ".wav", ".m4a")]
-        if not c:
-            return s.load("synth:" + role, role)
         i = s.turn.get(role, 0)
         s.turn[role] = i + 1
+        if not c:
+            return s.load(f"synth:{role}:{i % 20 if role in ('blip', 'puff', 'knock') else 0}", role)
         f = c[i % min(len(c), 2)]
         try:
             return s.load(str(f), role)
@@ -103,13 +206,26 @@ class Bank:
             return s.get(role)
 
     def load(s, key, role):
-        if key not in s.mem:
-            x = synth(role) if key.startswith("synth:") else read(key, d=3)
+        """(声音, 对准画面的那一刻在第几个取样, 哪个档)。声音已经调到耳朵听起来一样大（最响 0.1 秒 = 0 分贝）。"""
+        if (key, role) not in s.mem:
+            x = synth(role, int(key.split(":")[2])) if key.startswith("synth:") else read(key, d=3)
+            if key.startswith("synth:") and role != "suck":       # 尾巴淡掉，不会「嗒」一声
+                f = min(len(x) // 3, int(.012 * R))
+                x[-f:] *= np.linspace(1, 0, f)[:, None]
             e = np.sqrt(np.convolve((x ** 2).mean(1), np.ones(480) / 480, "same"))
             pk = e.max() + 1e-9
-            on = int(np.argmax(e > pk * .22)) if role in ONSET else int(np.argmax(e))
-            s.mem[key] = (x / (np.abs(x).max() + 1e-9), on, key)
-        return s.mem[key]
+            on = int(np.argmax(e > pk * .22)) if role in ONSET else len(x) - int(.030 * R) if role == "suck" else int(np.argmax(e))
+            if role in BODY:                                      # 垫低音：两层最响的地方对齐，低音那层小 3 分贝
+                b, k = low()
+                n = max(on, k)
+                y = np.zeros((n + max(len(x) - on, len(b) - k), 2), np.float32)
+                y[n - on:n - on + len(x)] += x * 10 ** (-heard(x) / 20)
+                y[n - k:n - k + len(b)] += b * 10 ** ((-3 - heard(b)) / 20)
+                x, on = y, n
+            elif role == "boom":
+                x = sub(x, on)
+            s.mem[key, role] = (x * 10 ** (-heard(x) / 20), on, key)
+        return s.mem[key, role]
 
 
 def events(p):
@@ -119,7 +235,13 @@ def events(p):
     from type_styles import LAYOUT as STYLED, landed
     ev = []
     for t, w in landed(p):                                        # 字款自己配的：落地一声，前面垫一口气
-        ev += [(t, w[a], 0) for a in ("sfx", "lead") if w.get(a)]
+        ev += [(t, "zap" if a == "sfx" and w.get("in") == "flicker" else w[a], 0) for a in ("sfx", "lead") if w.get(a)]
+        if w.get("in") == "type" and w.get("sfx") and w.get("t"):         # 一个一个打出来的字：每个字母一声小小的嗒，上面一条往下滑的风
+            n, g = sum(c not in " ,." for c in w["t"]), float(w.get("gap", .045))
+            a = t - w["land"] + w["at"]
+            ev += [(a, "sweep", 0)] + [(a + k * g, "tick", 0) for k in range(0, n, max(1, round(.055 / g)))]
+        if w.get("blow"):                                         # 画面白掉那一下
+            ev.append((t, "flash", 0))
     def tick(a, q):
         n = max(3, int(q.get("sec", 1.) / .07))
         return [(a + q.get("sec", 1.) * (.12 + .76 * k / n), "tick", -3) for k in range(n)] + [(a + q.get("sec", 1.) * .9, "ding", 0)]
@@ -127,7 +249,24 @@ def events(p):
         t = s["_t"]
         kind = name_of(s.get("cut", "cut"))
         if i and kind in SOUND_OF and not s.get("mute"):
-            ev += [(t, "rise", 0)] if kind == "slam" else [(t, SOUND_OF[kind], 0)]
+            r = SOUND_OF[kind]
+            ev += [(t, "rise", 0)] if kind == "slam" else [(t - (.0 if kind == "pillar" else EARLY.get(r, 0)), r, 0)]
+            if kind in ("appear", "swap"):                        # 人闪进来：跟着白影闪两下，底下一声短的「呼」
+                ev.append((t - .02, "whoosh2", -3))
+        elif i and kind == "cut" and s.get("light") and not s.get("mute"):
+            ev.append((t - EARLY["flash"], "flash", 0))
+        if s.get("furnish") and not s.get("mute"):                # 家具一件一件落地
+            from furnish import landings
+            last = -1.
+            for a, _, size in sorted(landings(p, s)):
+                if a - last >= .055:
+                    ev.append((t + a, "puff", round(min(0., 7 * np.log10(max(size, .004) / .12)), 1)))
+                    last = a
+            ev += [(t + float(g[1]), "boom", -3) for g in s["furnish"].get("then", [])]
+        if hushed(s) and i + 1 < len(p["shots"]) and not s.get("mute"):   # 安静完，下一个画面一到就要有力
+            e = t + s["_n"] / p["fps"]
+            if not any(abs(h["t"] - e) < .2 for h in p["_hits"]):
+                ev.append((e + .01, "land", 1))
         if s.get("ramp") == "fly" and not s.get("mute"):
             ev.append((t + s.get("peak", .46) * s["_n"] / p["fps"], "fly", 0))
         for q in s.get("text", []):
@@ -163,14 +302,59 @@ def events(p):
         ev += [(h["t"] + late, "boom" if pw >= .7 else "hit", round(20 * np.log10(max(.35, min(1, pw))), 1))] + ([(h["t"] + .03, "glitch", 0)] if h.get("glitch", 1.) and pw >= .7 else [])
     ev.sort(key=lambda e: (e[0], LEVEL[e[1]] * -1))
     out = []
-    for e in ev:                                                # 太挤的拿掉，留呼吸
-        near = [o for o in out[-6:] if o[1] not in FREE]
+    air = lambda r: r in BODY or r in ("suck", "rise", "flash")
+    for e in ev:                                                # 太挤的拿掉，留呼吸。「呼」跟「砸」不算挤：呼一声到切点收掉，砸那一下接上去
+        near = [o for o in out[-8:] if o[1] not in FREE and air(o[1]) == air(e[1])]
         if near and e[1] not in FREE and e[0] - near[-1][0] < .16:
             if LEVEL[e[1]] > LEVEL[near[-1][1]] + 1:              # 同一刻两个声音：留重的那个
                 out[out.index(near[-1])] = e
             continue
         out.append(e)
     return out
+
+
+def hushed(s):
+    """这个镜头音乐要不要停掉（0–1）。人刚闪走的空镜预设会停，底下留最后那个和弦；写 "hush": 0 就不停，"hush": "dead" 就连那个和弦都不要。"""
+    h = s.get("hush", s.get("cut") == "vanish")
+    return 1. if h == "dead" else float(h)
+
+
+def hang(x, d):
+    """歌停了，最后那个和弦还挂着：拿停之前那半秒，去掉鼓，拉成一个长音。人闪走以后空房间那半秒，参考片底下就有这一层（比讲话小 5 分贝左右），全静听起来像档案坏掉。"""
+    N, n = 8192, int(d * R)
+    if len(x) < R or np.abs(x).max() < 1e-4:
+        return np.zeros((n, 2), np.float32)
+    w, f = np.hanning(N)[:, None], np.fft.rfftfreq(N, 1 / R)[:, None]
+    best, M = 0., None
+    for z in range(len(x), max(len(x) - 4 * R, R // 2) - 1, -R // 4):          # 往回找四秒，挑音最清楚的那一小段（刚好碰到鼓花、沙沙声就没有和弦）
+        m = np.median([np.abs(np.fft.rfft(x[i:i + N] * w, axis=0)) for i in range(z - R // 2, z - N, 2048)], 0)       # 取中间值：鼓只响一下，会被拿掉，留着的音留下来
+        floor = np.median(np.lib.stride_tricks.sliding_window_view(np.pad(m, ((20, 20), (0, 0)), "edge"), 41, axis=0), -1)
+        q = m * (m > 2.4 * floor)                                             # 只要一根一根的音，沙沙声不要
+        band = (f[:, 0] > 130) & (f[:, 0] < 2200)
+        k = float(q[band].sum() / (m[band].sum() + 1e-9)) * (1 - .04 * (len(x) - z) / R)
+        if k > best:
+            best, M = k, q + .05 * m
+    M = M * np.clip((f - 150) / 90, 0, 1) / (1 + (f / 2200) ** 2)
+    g, y = np.random.default_rng(11), np.zeros((n + 2 * N, 2))
+    for i in range(0, n + N, N // 4):
+        a = g.uniform(0, 2 * np.pi, (len(f), 1)) + g.uniform(-.5, .5, (len(f), 2))             # 左右差一点点，才有空间
+        y[i:i + N] += np.fft.irfft(M * np.exp(1j * a), N, axis=0) * w
+    y = y[N // 2:N // 2 + n]
+    return (y / (np.sqrt((y ** 2).mean()) + 1e-9)).astype(np.float32)
+
+
+def rest_of(x, d):
+    """音乐突然停：最后那一下在空间里回响，一路收掉。参考片停的那半秒不是全静，是小 7 分贝左右再一路掉下去。"""
+    n, k = int(d * R), int(.25 * R)
+    x = x[-k:]
+    if len(x) < k or np.abs(x).max() < 1e-4:
+        return np.zeros((n, 2), np.float32)
+    t = np.arange(n + k) / R
+    ir = np.random.default_rng(5).normal(0, 1, (n + k, 2)) * np.exp(-t / .11)[:, None]
+    N = 1 << int(np.ceil(np.log2(2 * k + n)))
+    y = np.fft.irfft(np.fft.rfft(x, N, axis=0) * np.fft.rfft(ir, N, axis=0), N, axis=0)[k:k + n]
+    a, b = (np.sqrt((v ** 2).mean()) + 1e-9 for v in (x[-int(.12 * R):], y[:int(.06 * R)]))
+    return (y * a / b * 10 ** (-7 / 20)).astype(np.float32)
 
 
 def swells(p):
@@ -220,6 +404,12 @@ def opens(x):
     return on[0] / 100 if len(on) else 0.
 
 
+def closes(x):
+    """真正讲完是第几秒（后面那一点静的不算）。"""
+    on = np.flatnonzero(hear(x) > -18)
+    return (on[-1] + 1) / 100 if len(on) else 0.
+
+
 def placed(p, v, x):
     """这一句放在片子第几秒。写 on = [镜头, 第几拍] 的话，开口那一刻刚好踩在拍子上。"""
     from film import when
@@ -240,7 +430,7 @@ def listen(p, said):
             w = hear(read(p["_base"] / v["src"], a, .30))
             if w.min() > d[len(d) // 2] - 60 and len(w) > 5:
                 print(f"△ 旁白「{name}」{side}切在声音中间：{at:.2f} 改成 {a + int(np.argmin(w)) / 100:.2f}")
-    row = sorted((placed(p, v, x) + opens(x), placed(p, v, x) + (np.flatnonzero(hear(x) > -18)[-1] + 1) / 100 if (hear(x) > -18).any() else 0, say(v)) for v, x in said)
+    row = sorted((placed(p, v, x) + opens(x), placed(p, v, x) + closes(x), say(v)) for v, x in said)
     for a, b in zip(row, row[1:]):
         if b[0] < a[1] - .03:
             print(f"△ 两句叠在一起 {a[1] - b[0]:.2f} 秒：「{a[2]}」还没讲完，「{b[2]}」就开始了（{b[0]:.2f} 秒）")
@@ -270,6 +460,14 @@ def mix(p, out, music=True):
         x[-f:] *= np.linspace(1, 0, f)[:, None]
         add("voice", x, placed(p, v, x), v.get("db", 0) + even[v["src"]])
     m = S.get("music")
+    quiet = np.ones(n, np.float32)
+    for s in p["shots"]:                                         # hush：这个镜头没有音乐；stop：切走以前最后几秒停一下，下一刀才有力
+        a, b = s["_t"], s["_t"] + s["_n"] / p["fps"]
+        for x, y, h in ((a, b, hushed(s)), (b - float(s.get("stop", 0)), b, 1. if s.get("stop") else 0.)):
+            if h:
+                quiet[int(max(0, x) * R):int(y * R)] *= 1 - h
+    q = int(.012 * R)
+    quiet = np.convolve(np.pad(quiet, (q // 2, q - q // 2 - 1), "edge"), np.ones(q) / q, "valid")[:n, None]
     if music and m:
         af = f"atempo={m['speed']}" if m.get("speed") else None
         d = n / R + .2
@@ -295,6 +493,19 @@ def mix(p, out, music=True):
         g, talk = ease(g), ease(talk)
         over = 10 ** (m.get("db_over", -7) / 20)                 # hype 里有人讲话：整首退 7 分贝，低音鼓留着
         bus["music"] = full[:n] * g * (1 - talk * (1 - over)) * 10 ** (m.get("db_hype", 0) / 20) + thin[:n] * (1 - g) * 10 ** (m.get("db_talk", -13) / 20)
+        ring = [(b - float(s["stop"]), rest_of(bus["music"][:int((b - float(s["stop"])) * R)], float(s["stop"]))) for s in p["shots"] if s.get("stop") for b in [s["_t"] + s["_n"] / p["fps"]]]
+        bus["music"] *= quiet
+        for t, y in ring:
+            k = int(.01 * R)
+            y *= (np.minimum(1, np.arange(len(y)) / k) * np.minimum(1, (len(y) - np.arange(len(y))) / k))[:, None]
+            add("music", y, t)
+        for s in p["shots"]:
+            if hushed(s) and s.get("hush") != "dead":
+                a, b = int(s["_t"] * R), min(n, int((s["_t"] + s["_n"] / p["fps"]) * R))
+                y, k = hang(full[max(0, a - 5 * R):a], (b - a) / R), int(.02 * R)
+                env = np.linspace(-6, -12, len(y))                # 比讲话小 6 分贝开始，慢慢收到小 12
+                y *= (10 ** ((VOICE + env) / 20) * np.minimum(1, np.arange(len(y)) / k) * np.minimum(1, (len(y) - np.arange(len(y))) / (4 * k)))[:, None] * hushed(s)
+                bus["music"][a:a + len(y)] += y
         hyped = g[:, 0] > .6
         f = int(m.get("fade", .8) * R)
         bus["music"][-f:] *= np.linspace(1, 0, f)[:, None]
@@ -302,16 +513,22 @@ def mix(p, out, music=True):
         bus["music"][:f] *= np.linspace(0, 1, f)[:, None]
     own = pathlib.Path(__file__).resolve().parents[2] / "video-craft/remotion/public/sfx"          # 没写 sfx_dir 就用 video-craft 自带的
     bank, log = Bank(base / pathlib.Path(S["sfx_dir"]).expanduser() if S.get("sfx_dir") else own), []
+    spoken = [(placed(p, v, x) + opens(x), placed(p, v, x) + closes(x)) for v, x in said]
     for t, role, db in (events(p) if S.get("auto", True) else []):
         x, on, key = bank.get(role)
-        add("sfx", x, t - on / R, LEVEL[role] + db + S.get("sfx_db", 0))
+        over_ = role in BODY | {"boom", "hit", "punch", "deep", "land"} and any(a - .02 < t < b - .03 for a, b in spoken)      # 正在讲话：小 4 分贝，不要盖掉那个字
+        add("sfx", x, t - on / R, VOICE + LEVEL[role] + db - 4 * over_ + S.get("sfx_db", 0))
         log.append((t, role, key.split("/")[-1]))
     for a, b in (swells(p) if S.get("auto", True) else []):
         add("sfx", rumble(b - a), a, -17 + S.get("sfx_db", 0))
     for e in S.get("sfx", []):
         t = when(p, e["at"])
         x, on, key = bank.load(str(base / e["src"]), "hit") if "src" in e else bank.get(e["role"])
-        add("sfx", x, t - on / R, e.get("db", LEVEL.get(e.get("role"), -14)))
+        if "db" in e:                                             # 自己定死的：这一声最高到几分贝（照波形）。以前排好的片子重新出，大小才不会变
+            x, db = x / (np.abs(x).max() + 1e-9), e["db"]
+        else:                                                    # 不写就照 LEVEL，gain = 比它再大几分贝
+            db = VOICE + LEVEL.get(e.get("role"), -8) + e.get("gain", 0)
+        add("sfx", x, t - on / R, db)
         log.append((t, e.get("role", "手放"), key.split("/")[-1]))
     note = ""
     if music and m and said:                                     # 讲话的时候，音乐比人声小多少（照耳朵听到的响度量，不是照波形）

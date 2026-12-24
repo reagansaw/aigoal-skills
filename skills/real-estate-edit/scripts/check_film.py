@@ -2,6 +2,7 @@
 """出片后自己检查一遍，不用一格一格看。
   python3 check_film.py plan.json 片.mp4 --facts 事实.md --sheet 检查图.jpg
 查什么：字有没有出画、压到脸、叠到标注、被挡太多、跟底下太像读不到、停得太短；大字会不会太多太满、字款有没有混用、有没有配音效；
+        位置卡有没有盖到脸、撞到点赞那排、名字太小；光字亮的颜色会不会太多；人闪走用的空镜对不对得准；装修有没有装完；
         画面上和口播里每个数字在事实档案里找不找得到；
         哪些镜头有「效果示意」标注、哪些没有；镜头有没有踩在拍子上；头尾有没有黑格；画幅、长度、响度。
 ✗ 一定要修；△ 自己看一眼再决定。错别字机器看不出来，最后会把所有的字列出来给你念一遍。"""
@@ -74,6 +75,8 @@ def one(q, k, t0, sec):
         for x in q.get("pins", []):
             if x.get("t"):
                 yield k, t0 + q.get("at", 0) + x.get("at", 0), t0 + min(sec, q.get("to", sec)), x["t"], None
+    elif q.get("type") == "cardpic":                          # 位置卡：数字也是字，照片只查位置
+        yield k, t0 + q["at"], t0 + min(sec, q.get("to", sec)), " ".join(x for x in q["n"] or () if x) or "〔照片卡〕", q
     elif "count" in q:
         yield k, t0 + q.get("at", 0), t0 + min(sec, q.get("to", sec)), q.get("fmt", "{:,}").format(q["count"][1]), q
     elif q.get("t"):
@@ -86,10 +89,10 @@ def look(a):
     cv.setNumThreads(1)
     p = film.load(path)
     s, out, tag = p["shots"][k], [], film.label(p, p["shots"][k])
-    man = s.get("person", any(x.get("behind") or x.get("follow") or x.get("type") == "around" or x.get("place") in ("head", "chest", "split") or any(isinstance(w, dict) and w.get("behind") for w in x.get("words", [])) for x in s.get("text", [])))
+    man = s.get("person", any(x.get("behind") or x.get("follow") or x.get("type") == "around" or x.get("type") in film.gt.MAN and x["type"] != "pair" or x.get("place") in ("head", "chest", "split") or any(isinstance(w, dict) and w.get("behind") for w in x.get("words", [])) for x in s.get("text", [])))
     p["shots"] = [dict(x, text=[], note=None, ai=False, cut="cut") if i == k else x for i, x in enumerate(p["shots"])]
     S = film.Shot(p, k)
-    if man and S.rd.kind != "grow":
+    if man and S.rd.kind not in ("grow", "room"):
         S.mats = film.mattes(S.rd.path, S.rd.start, S.count, p["_cache"])
     head0 = film.head(S.base(0)[1]) if S.mats and any(q.get("follow") for *_, q in todo) else None
     nth = lambda t: min(max(round((t - s["_t"]) * p["fps"]), 0), s["_n"] - 1)
@@ -98,9 +101,10 @@ def look(a):
         im, person, C, idx = S.picture(j)
         hd, face = film.head(person) if person is not None else None, None
         if man and hd:                                        # 从抠出来的人估脸在哪里：眉毛到下巴
-            face = (hd[0] - .34 * hd[2], hd[1] + .30 * hd[2], hd[0] + .34 * hd[2], hd[1] + 1.02 * hd[2])
-        now, still = j / p["fps"], {"at": -5, "to": 999, "push": 0, "glow": None}      # 量的时候当它已经站稳了；光晕不是字，算进去会说读不清
-        stand = lambda q: {**q, **still, **({"words": [{**w, **still} for w in q["words"]]} if "words" in q else {})}
+            c = film.chin(person, hd)
+            face = (hd[0] - .34 * hd[2], hd[1] + .34 * (c - hd[1]), hd[0] + .34 * hd[2], c - .012 * im.shape[0])
+        now, still = j / p["fps"], {"at": -5, "to": 999, "push": 0, "glow": None, "bloom": None, "blow": 0}      # 量的时候当它已经站稳了；光晕不是字，算进去会说读不清
+        stand = lambda q: {**q, **still, "_at": q.get("_at", q.get("at", 0)), **({"words": [{**w, **still} for w in q["words"]]} if "words" in q else {})}
         mates = [stand(x) for *_, x in todo if x is not q and x.get("halo") and x.get("at", 0) <= now < x.get("to", 999)]      # 同一刻在画面上的其他字
         q = stand(q)
         if (q.get("type") == "plane" or q.get("track")) and S.rd.kind == "vid" and q.get("track", True):
@@ -119,21 +123,46 @@ def look(a):
             x = im.copy()
             S.write(x, it, j / p["fps"], C, idx, hd, person, keep)
             ims.append(x)
-        out.append((k, t, word, *judge(ims, q, face, tag, person if q.get("behind") else None)))
+        front = person if q.get("behind") else None
+        out.append((k, t, word, *(card(ims, q, face, tag, front, S.carried(q, now)) if q.get("type") == "cardpic" else judge(ims, q, face, tag, front))))
     S.rd.close()
     return out
+
+
+def card(ims, q, face, tag=None, front=None, moves=None):
+    """一张位置卡：盖到脸没有、给人挡掉多少、撞到点赞那排没有。"""
+    H, W = ims[0].shape[:2]
+    w, h, bad = q["wh"][0], q["wh"][1], []
+    box = [q["x"] - w / 2, q["y"] - h / 2, q["x"] + w / 2, q["y"] + h / 2]
+    if moves:                                                 # 跟着镜头走的卡片：量它真正画在哪里
+        c = cv.perspectiveTransform(np.float64([[[box[0] * W, box[1] * H], [box[2] * W, box[3] * H]]]), np.asarray(moves[0], np.float64))[0]
+        box = [float(c[0][0] / W), float(c[0][1] / H), float(c[1][0] / W), float(c[1][1] / H)]
+    x0, y0, x1, y1 = (max(0, round(v * k)) for v, k in zip(box, (W, H, W, H)))
+    if box[0] < .01 or box[2] > .99:
+        bad.append(("✗", "卡片出画了"))
+    if front is None and face and min(x1, face[2]) - max(x0, face[0]) > .02 * W and min(y1, face[3]) - max(y0, face[1]) > .006 * H:
+        bad.append(("✗", "卡片盖到脸：人太近，换远一点的镜头，或者改成两张、四张（放两边）"))
+    if front is not None and (front[y0:y1, x0:x1] > .5).mean() > .30:
+        bad.append(("△", f"卡片给人挡掉 {(front[y0:y1, x0:x1] > .5).mean() * 100:.0f}%：换远一点的镜头，或者少放两张"))
+    if box[2] > film.cd.RAIL[0] + .012 and box[3] > film.cd.RAIL[1] + .01:
+        bad.append(("△", "卡片撞到右边点赞那排"))
+    if tag and min(x1, tag[2]) - max(x0, tag[0]) > 0 and min(y1, tag[3]) - max(y0, tag[1]) > 0:
+        bad.append(("✗", "卡片盖到标注"))
+    return box, bad
 
 
 def judge(ims, q, face, tag=None, front=None):
     H, W = ims[0].shape[:2]
     m = (np.abs(ims[1].astype(np.int16) - ims[0]).max(2) > 46).astype(np.uint8)
-    if not (q.get("hollow") or q.get("wght", 900) < 350 or q.get("wght", 900) < 500 and q.get("cap", 1) * H < 60 or q.get("cap", 1) < .02):                      # 很细、空心、很小的字一收就没了
+    if not (q.get("hollow", 0) > 0 or q.get("wght", 900) < 350 or q.get("wght", 900) <= 500 and q.get("cap", 1) * H < 60 or q.get("cap", 1) < .02):                      # 很细、空心、很小的字一收就没了
         m = cv.morphologyEx(m, cv.MORPH_OPEN, np.ones((3, 3), np.uint8))
     ys, xs = np.nonzero(m)
     bad = []
+    if q.get("role") == "card" and q.get("cap", 1) < .0118:
+        bad.append(("△", "卡片的名字太长，缩得太小：写短一点，或者用 | 换行"))
     if len(xs) < 40:
         return None, [("△", "量不到这个字（颜色跟底下一样，或全被挡住），自己看一眼")]
-    dim = faint(ims[0], ims[1], m, [xs.min(), ys.min(), xs.max(), ys.max()])
+    dim = faint(ims[0], ims[1], m, [xs.min(), ys.min(), xs.max(), ys.max()], q.get("rim") and (q.get("fill", "#ffffff"), q["rim"][0]))
     if dim >= .30:
         bad.append(("△", f"有 {dim * 100:.0f}% 跟底下太像，读不清：换位置（place）、换颜色（tint），或换一个干净的画面"))
     box = [xs.min() / W, ys.min() / H, xs.max() / W, ys.max() / H]
@@ -172,22 +201,35 @@ def judge(ims, q, face, tag=None, front=None):
     return box, bad
 
 
-def faint(was, now, m, box):
-    """字和它旁边的画面差多少（眼睛看到的颜色差，Lab）。一小格一小格算，回传读不清的占几成。"""
+def faint(was, now, m, box, two=None):
+    """字和它旁边的画面差多少（眼睛看到的颜色差，Lab）。一小格一小格算，回传读不清的占几成。two = (字的颜色, 描边的颜色)：有描边的字只看里面那个颜色；字跟旁边像、可是描边跟旁边差很多，一样分得开。"""
     x0, y0, x1, y1 = box
+    ink, rim = m, None
+    if two and all(isinstance(c, str) for c in two):
+        a, b = (np.abs(now.astype(np.float32) - np.float32(film.pt.hexbgr(c))).sum(2) for c in two)
+        ink = m & (a < b).astype(np.uint8)
+        rim = cv.cvtColor(np.float32([[film.pt.hexbgr(two[1])]]) / 255, cv.COLOR_BGR2LAB)[0, 0]
     k = max(6, (y1 - y0) // 2)
     y0, y1, x0, x1 = max(0, y0 - k // 2), min(m.shape[0], y1 + k // 2), max(0, x0 - k // 2), min(m.shape[1], x1 + k // 2)
-    m, a, b = m[y0:y1, x0:x1], *(cv.cvtColor(i[y0:y1, x0:x1].astype(np.float32) / 255, cv.COLOR_BGR2LAB) for i in (now, was))
+    m, ink, a, b = m[y0:y1, x0:x1], ink[y0:y1, x0:x1], *(cv.cvtColor(i[y0:y1, x0:x1].astype(np.float32) / 255, cv.COLOR_BGR2LAB) for i in (now, was))
     ring = cv.dilate(m, np.ones((k | 1, k | 1), np.uint8)) & (1 - cv.dilate(m, np.ones((3, 3), np.uint8)))
     n = low = 0
     for y in range(0, m.shape[0], k):
         for x in range(0, m.shape[1], k):
-            i, o = m[y:y + k, x:x + k] > 0, ring[y:y + k, x:x + k] > 0
+            i, o = ink[y:y + k, x:x + k] > 0, ring[y:y + k, x:x + k] > 0
             if i.sum() < .04 * k * k or o.sum() < .04 * k * k:
                 continue
-            d = np.median(a[y:y + k, x:x + k][i], 0) - np.median(b[y:y + k, x:x + k][o], 0)
-            n, low = n + 1, low + (math.sqrt(d[0] ** 2 + .5 * (d[1] ** 2 + d[2] ** 2)) < 24)
+            c, g = np.median(a[y:y + k, x:x + k][i], 0), np.median(b[y:y + k, x:x + k][o], 0)
+            apart = lambda u, v: math.sqrt((u[0] - v[0]) ** 2 + .5 * ((u[1] - v[1]) ** 2 + (u[2] - v[2]) ** 2)) >= 24
+            n, low = n + 1, low + (not apart(c, g) and (rim is None or not apart(rim, g) or not apart(rim, c)))
     return low / n if n else 0.
+
+
+def wording(q):
+    """一组大字连起来念是什么。"""
+    ls = q.get("lines") or q.get("words") or ([*q.get("left", []), *q.get("right", [])] if q.get("type") == "pillars" else [q.get("title", q.get("t", "")), q.get("unit", ""), q.get("under", ""), *q.get("say", [])])
+    t = " ".join(str(x.get("t", "") if isinstance(x, dict) else x[-1] if isinstance(x, (list, tuple)) else x) for x in ls if x)
+    return re.sub(r"[*~\[\]]|(?<!\w)_|_(?!\w)", "", t).strip()
 
 
 def titles(p):
@@ -196,11 +238,11 @@ def titles(p):
     for k, s in enumerate(p["shots"]):
         t0, sec = s["_t"], s["_n"] / p["fps"]
         for q in s.get("text", []):
-            if "_off" in q or q.get("type") in ("cap", "talk", "around", "route", "card") or q.get("type") is None and "w" not in q and q.get("cap", .05) < .024:
+            if "_off" in q or q.get("type") in ("cap", "talk", "around", "route", "card", "cards") or q.get("type") is None and "w" not in q and q.get("cap", .05) < .024:
                 continue
             ws = list(film.LAYOUT[q["type"]](q, W, H)) if q.get("type") in film.LAYOUT else [q]
             at = [w.get("at", q.get("at", 0)) for x in ws for w in x.get("words", [x])]
-            yield t0 + min(at), t0 + float(q.get("to", sec)), " ".join(str(x.get("t", "") if isinstance(x, dict) else x) for x in q.get("lines", [q.get("title", q.get("t", ""))])).replace("*", "").replace("~", ""), q, ws
+            yield t0 + min(at), t0 + float(q.get("to", sec)), wording(q), q, ws
     for o in p["_over"]:
         if len(o["_items"]) and any("w" in w or w.get("cap", .05) >= .024 for w in o["_items"]):
             yield o["_a"], o["_b"], "".join(str(w.get("t", "")) for w in o["_items"]), {}, o["_items"]
@@ -275,8 +317,12 @@ def main():
     want = p["_total"] / p["fps"]
     say("✓" if (w, h) == (W, H) and abs(fps - p["fps"]) < .01 and abs(dur - want) < .08 else "✗", f"{w}×{h}，每秒 {fps:g} 格，{dur:.2f} 秒（计划 {want:.2f} 秒）")
     o = run(["ffmpeg", "-hide_banner", "-nostats", "-i", a.film, "-af", "ebur128=peak=true", "-vf", "scale=270:-2,blackdetect=d=0.08:pix_th=0.08,freezedetect=n=0.0006:d=1.2", "-f", "null", "-"])
-    I, P = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", o)[-1]), float(re.findall(r"Peak:\s+(-?[\d.]+) dBFS", o)[-1])
-    say("✓" if -16 <= I <= -13 and P <= -.8 else "△", f"响度 {I} LUFS，最高 {P} dBFS（目标 −14.5 左右，最高不超过 −1）")
+    I, P = (re.findall(x, o) for x in (r"I:\s+(-?[\d.]+) LUFS", r"Peak:\s+(-?[\d.]+) dBFS"))
+    if not I or not P or float(I[-1]) < -60:
+        say("△", "这支片没有声音")
+    else:
+        I, P = float(I[-1]), float(P[-1])
+        say("✓" if -16 <= I <= -13 and P <= -.8 else "△", f"响度 {I} LUFS，最高 {P} dBFS（目标 −14.5 左右，最高不超过 −1）")
     blk = re.findall(r"black_start:([\d.]+) black_end:([\d.]+)", o)
     say("✗" if blk else "✓", "黑画面：" + ("、".join(f"{x}–{y} 秒" for x, y in blk) if blk else "没有"))
     fr = re.findall(r"freeze_start: ([\d.]+)", o)
@@ -291,6 +337,17 @@ def main():
     chat, song = p.get("style") in ("口播", "talk"), bool(p.get("sound", {}).get("music"))          # 讲话片：没有歌就不用踩拍，字比较密
     say("△" if off and song else "✓", f"{len(p['shots'])} 个镜头，" + ("没有歌，不用踩拍子" if off and not song else f"没踩在拍子上的：{'、'.join(f'{n} {t:.2f}s' for n, t in off)}" if off else f"每一刀都踩在拍子上（一拍 {beat:.2f} 秒）"))
 
+    if song:                                                   # 歌真正的鼓在哪里：剪辑单的 bpm 写错，照拍子剪也是歪的
+        import beat as bt
+        m = p["sound"]["music"]
+        real, right, d = bt.off_beat(p["_base"] / m["src"], [s["_t"] for s in p["shots"][1:]], p.get("bpm", 125), m.get("arrange") or [[m.get("in", 0), 1e6]], m.get("speed", 1.))
+        far = [f"{s.get('id')} {v * 1000:+.0f}" for s, v in zip(p["shots"][1:], d) if abs(v) > .07]
+        mean = float(np.mean(np.abs(d))) * 1000 if d else 0.
+        if not right:
+            say("✗", f"拍速写错了：歌量到 {real:.2f} 拍，剪辑单写 {p.get('bpm', 125):g}。每一刀平均离鼓 {mean:.0f} 毫秒，越剪越歪。bpm 改成 {real:.2f}，arrange 用 beat.py 重新排")
+        else:
+            say("△" if mean > 35 or len(far) > len(d) * .2 else "✓", f"跟歌里真正的鼓比：每一刀平均差 {mean:.0f} 毫秒" + (f"。差超过 70 毫秒的：{'、'.join(far[:8])}" if far else ""))
+
     # 3 标注
     ai = [s.get("id", str(i)) for i, s in enumerate(p["shots"]) if s.get("ai") and not (s.get("note") or p.get("note"))]
     no = [s.get("id", str(i)) for i, s in enumerate(p["shots"]) if not s.get("ai") and not s.get("note")]
@@ -302,18 +359,63 @@ def main():
     jobs = {}
     for k, x, y, t, q in L:
         if q is not None and y > x:
-            jobs.setdefault(k, []).append((x + (.02 if q.get("stick") is True else min(.5, (y - x) * .6)), t, q))        # 粘在画面上会被带走的字，看它一开始在哪里
+            jobs.setdefault(k, []).append((max(x + .02, p["shots"][k]["_t"] + q.get("_at", -9) + .15) if q.get("stick") is True else x + min(.5, (y - x) * .6), t, q))        # 粘在画面上会被带走的字，看它一开始在哪里
+            if q.get("stick") is True and p["shots"][k].get("cam") and y - x > .5:
+                jobs[k].append((y - 3 / p["fps"], t + "（镜头推近以后）", q))        # 镜头一推近，靠边的字会被推出画
     with cf.ProcessPoolExecutor(film.workers()) as ex:
         seen = sorted((x for r in ex.map(look, [(a.plan, k, v) for k, v in jobs.items()]) for x in r), key=lambda x: x[1])
     n = 0
+    when = {(k, t, w): (x, y, q) for k, x, y, w, q in L if q is not None for t, w_, q_ in jobs.get(k, []) if q_ is q and w_ == w}
+    for k, t, word, box, bad in seen:                         # 卡片的名字叠到别的大字（同一刻都在画面上）
+        x, y, q = when.get((k, t, word), (0, 0, {}))
+        if box and q.get("role") == "card" and q.get("type") != "cardpic":
+            for k_, t_, w_, b, _ in seen:
+                x_, y_, q_ = when.get((k_, t_, w_), (0, 0, {}))
+                if k_ == k and b and q_.get("role") not in (None, "card") and x < y_ and x_ < y and min(box[2], b[2]) - max(box[0], b[0]) > .008 and min(box[3], b[3]) - max(box[1], b[1]) > .003:
+                    bad.append(("✗", f"叠到「{w_}」：名字写短一点，或者整组往下放（dy）"))
     for k, t, word, box, bad in seen:
         for ok, why in bad:
             n += 1
             say(ok, f"{t:5.2f}s「{word}」{why}" + (f"（左 {box[0]:.2f} 上 {box[1]:.2f} 右 {box[2]:.2f} 下 {box[3]:.2f}）" if box else ""))
     if not n:
-        say("✓", f"{len(seen)} 个字：没有出画、没有压到脸、没有叠到标注、没有被挡到看不出")
+        say("✓", f"{sum(map(len, jobs.values())) - sum('（镜头推近以后）' in x[1] for v in jobs.values() for x in v)} 个字：没有出画、没有压到脸、没有叠到标注、没有被挡到看不出")
     fast = [(x, t, y - x) for k, x, y, t, q in L if y - x < (.16 if q and q.get("role") == "talk" else max(.32, .055 * len(t))) and not (q and q.get("stick") is True)]
     say("△" if fast else "✓", "停得太短的字：" + ("、".join(f"{x:.2f}s「{t}」只有 {d:.2f} 秒" for x, t, d in fast) if fast else "没有"))
+
+    # 4.5 人闪走的空镜、空屋变装修
+    for i, s in enumerate(p["shots"]):
+        name = s.get("id", str(i))
+        if s.get("cut") == "vanish" or i + 1 < len(p["shots"]) and p["shots"][i + 1].get("cut") == "appear":
+            S = film.Shot(p, i, bare=True)
+            S.picture(0)
+            left = 0.
+            for still in S.pose[:1]:
+                f = p["_cache"] / f"look-{hashlib.md5(still.tobytes()).hexdigest()[:12]}.png"
+                if not f.exists():
+                    film.imwrite(f, still)
+                left = max((float((film.imread(m, 0) > 127).mean()) for m in film.mattes(f, 0, 1, p["_cache"]).glob("*.png")), default=0.)
+            S.rd.close()
+            big = getattr(S, "big", 1.)
+            fuzz = getattr(S, "fuzz", 1.) < .62
+            say("✗" if S.off > film.FAR else "△" if S.off > 12 or left > .02 or big > 1.5 or fuzz else "✓", f"「{name}」空镜：" + ("跟有人的那一镜对不上（换了地方，或者取景远近不一样），看起来只是普通切一刀，不像人不见、人出现。用 studio 的 nobody，从有人的那一格做" if S.off > 12 else "里面还看得到人，重新做" if left > .02 else f"要放大 {big:.1f} 倍才对得上，会糊。用 studio 的 nobody 从那一格做" if big > 1.5 else "人站过的那一块比旁边糊很多，是猜出来的。用 studio 的 nobody 重做一张（一张图的点数）" if fuzz else "对得准，人也真的不见了"))
+        if s.get("cut") == "join" and i:                          # 接点两边要是同一个画面
+            bad = 0.
+            for k, j in ((i, 0), (i - 1, p["shots"][i - 1]["_n"] - 1)):
+                S = film.Shot(p, k)
+                S.picture(j)
+                S.rd.close()
+                bad = max(bad, getattr(S, "apart", 0.))
+            say("✗" if bad else "✓", f"「{name}」前面写了 join：" + ("两边不是同一个画面，会当硬切处理。要接得顺，前一段要走到素材最后一格、这一段从那一格开始生成；不然换一种转场（push、slam、甩镜）" if bad else "两边是同一个画面，接得上"))
+        if s.get("furnish"):
+            from furnish import landings, same_room
+            q, size = s["furnish"], p.get("size", [1080, 1920])
+            line, new = same_room(*(film.cover(film.need(p["_base"] / q[x]), *size, s.get("crop")) for x in ("empty", "full")))
+            if line < .55 or new > .80:
+                say("✗", f"「{name}」空屋和装修好的不是同一个角度（空屋里的墙角、天花线只剩 {line * 100:.0f}% 还在），会看到整间房换掉，不像装修。空屋要从装修好那张做（studio 的 bare），或者反过来（furnished）")
+                continue
+            got = landings(p, s)
+            end = max((x[0] for x in got), default=0.)
+            say("△" if len(got) < 3 or end > s["_n"] / p["fps"] - .15 else "✓", f"「{name}」装修：{len(got)} 件家具，{end:.2f} 秒装完" + ("。镜头太短，还没装完就切走了：sec 加长" if end > s["_n"] / p["fps"] - .15 else "。太少件，看不出在装修：加一张分件图（parts）" if len(got) < 3 else ""))
 
     # 5 大字整体：留白、一款字、有声音
     T, total = sorted(titles(p), key=lambda x: x[0]), p["_total"] / p["fps"]
@@ -324,7 +426,8 @@ def main():
         share, each = on.mean(), total / len(T)
         off_ = np.flatnonzero(np.diff(np.concatenate([[1], on.astype(int), [1]])))
         rest = max([(b - a) / p["fps"] for a, b in zip(off_[::2], off_[1::2])], default=0)
-        full, tight = (.6, 3) if chat else (.5, 4)
+        lit = p.get("style") in ("光字", "glow")                # 光字那一路本来就是讲到哪里字到哪里，密很多
+        full, tight = (.6, 3) if chat else (.92, 1.1) if lit else (.5, 4)
         say("△" if share > full or each < tight else "✓", f"大字 {len(T)} 组，平均 {each:.1f} 秒一组，占全片 {share * 100:.0f}%，最长 {rest:.1f} 秒没有大字" + ("。太满：参考片六成以上的时间没有大字，每 5 秒左右才一组。讲过就放掉，画面自己会讲" if share > full or each < tight else ""))
         kind = sorted({w["style"] for *_, ws in T for x in ws for w in x.get("words", [x]) if w.get("style")} - (set() if chat else {"talk"}))
         old = [t for _, _, t, q, ws in T if not any(w.get("style") for x in ws for w in x.get("words", [x]))]
@@ -333,6 +436,11 @@ def main():
         sale = [t for _, _, t, q, ws in T if loud_look(q, ws) >= 3]
         if len(sale) >= 3:
             say("△", f"{len(sale)} 组大字看起来像大减价海报（渐变、发光、又斜又粗、又大又满占了三样以上）：{'、'.join(sale[:4])}…。住宅片改用字款：留白、换体、海报")
+        glow = [(x + min(w.get("at", 0) for w in ws), y, t, {w["bloom"][0].lower() for w in ws if w.get("bloom")}) for x, y, t, q, ws in T if any(w.get("bloom") for w in ws)]
+        if glow:
+            tints = sorted(set().union(*(g[3] for g in glow)))
+            both = [f"{a[2]} ＋ {b[2]}" for a, b in zip(glow, glow[1:]) if b[0] < a[1] - .15 and a[2] != b[2]]
+            say("△" if len(tints) > 2 or both else "✓", f"会发光的大字 {len(glow)} 组，亮的颜色 {len(tints)} 种" + ("。最多两种，再多就像夜市" if len(tints) > 2 else "") + (f"。同一刻有两组在亮：{'、'.join(both[:3])}，留一组就好" if both else ""))
         if p.get("sound", {}).get("auto", True):
             from film_sound import events
             ev = [e[0] for e in events(p)] + [film.when(p, e["at"]) for e in p.get("sound", {}).get("sfx", [])]
@@ -350,7 +458,7 @@ def main():
     else:
         say("△", "没有给 --facts，数字没有对过资料")
     ban = [w for w in p.get("ban", []) if w.strip()]
-    whole = [" ".join(re.sub(r"[*~]", "", str(r.get("t", "") if isinstance(r, dict) else r)) for r in q["lines"]) for s in p["shots"] for q in s.get("text", []) if q.get("type") == "hero"]          # 分成几行、几种粗细的，也要连起来看
+    whole = [wording(q) for s in p["shots"] for q in s.get("text", []) if q.get("type") in ("hero", *film.gt.LAYOUT)]          # 分成几行、几种粗细的，也要连起来看
     hit = sorted({(w, t) for w in ban for t in [t for *_, t, _ in L] + whole + said + [str(s.get("note", "")) for s in p["shots"]] if w.lower() in t.lower()})
     if ban:
         say("✗" if hit else "✓", "不可以出现的字：" + ("、".join(f"{w}（{t}）" for w, t in hit) if hit else f"大字、口播、标注都没有（查了 {'、'.join(ban)}）"))

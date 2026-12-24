@@ -45,6 +45,9 @@ STYLES = {
     "talk": {"name": "口播", "small": {"font": "sans", "wght": 750, "spacing": -.06}, "bold": {"wght": 900}, "key": {"font": "sans", "wght": 800, "spacing": -.06}, "tiny": {"font": "sans", "wght": 450, "spacing": -.03},
              "ratio": 1.9, "w": .62, "cap": .055, "gap": .04, "align": "stagger", "y": .30, "in": "rush", "in_small": "rush", "zoom": 1., "step": .12, "kick": 0., "bob": 0, "out": "fling", "halo": .14, "shadow": .36,
              "fill": "tint", "tint": "#ffb04a", "grow": 1.25, "sfx": ("swish", None, "swish")},
+    "glow": {"name": "光字", "small": {"font": "geo", "wght": 750, "spacing": -.035}, "bold": {"wght": 900}, "key": {"font": "geo", "wght": 900, "spacing": -.035}, "tiny": {"font": "geo", "wght": 500, "spacing": 0.},
+             "ratio": 2.0, "w": .74, "cap": .070, "gap": .20, "align": "stagger", "y": .30, "in": "ignite", "in_small": "focus", "zoom": 1.05, "step": .10, "kick": .26, "bob": 0, "out": "cut", "halo": .14, "shadow": .30,
+             "fill": "tint", "tint": "#ff4326", "bloom": 1., "sfx": ("glow", None, "blip")},
 }
 NAMES = {v["name"]: k for k, v in STYLES.items()}
 # 中文没有斜体、没有大小写，方块字也不可以收太紧：每一款另外写
@@ -56,11 +59,12 @@ ZH = {"air": {"small": {"wght": 900, "spacing": 0.}, "key": {"wght": 100, "spaci
       "invert": {"small": {"wght": 300, "spacing": .02}, "key": {"wght": 900, "spacing": -.01, "it": False}, "gap": .30},
       "tall": {"small": {"wght": 100, "spacing": 0.}, "key": {"wght": 900, "spacing": 0.}, "gap": .20},
       "outline": {"small": {"wght": 900, "it": False, "spacing": 0.}, "key": {"wght": 900, "it": False, "spacing": .02}, "gap": .10},
-      "talk": {"small": {"wght": 900, "spacing": -.01}, "key": {"wght": 900, "spacing": -.01}, "gap": .28}}
+      "talk": {"small": {"wght": 900, "spacing": -.01}, "key": {"wght": 900, "spacing": -.01}, "gap": .28},
+      "glow": {"small": {"wght": 900, "spacing": 0.}, "key": {"wght": 900, "spacing": 0.}, "gap": .30}}
 SPOT = {"sky": (.5, .285), "top": (.5, .19), "mid": (.5, .46), "chest": (.5, .555), "low": (.5, .585), "left": (.09, .30), "right": (.91, .30), "left_low": (.09, .62), "right_low": (.86, .62)}
 LOW = .64                                                                      # 大字的底不可以低过这里：再下去就是文案和账号名
-LEAD = {"land": .08, "up": .10, "mask": .24, "rush": .10, "fade": .08, "neon": .06, "slam": .09, "cut": 0., "pop": .06}          # 动作开始以后多久，眼睛才觉得「到了」
-KEEP = ("out", "hide", "follow", "stick", "track", "region", "ref", "rot", "pin", "stem", "op", "glow", "sheen", "note", "_off")
+LEAD = {"land": .08, "up": .10, "mask": .24, "rush": .10, "fade": .08, "neon": .06, "slam": .09, "cut": 0., "pop": .06, "ignite": .08, "flicker": .0, "focus": .10, "ghost": 0., "tumble": .42}          # 动作开始以后多久，眼睛才觉得「到了」
+KEEP = ("out", "hide", "follow", "stick", "track", "region", "ref", "rot", "pin", "stem", "op", "glow", "sheen", "note", "_off", "streak", "blow", "flare", "hold")
 
 
 def pick(name):
@@ -136,6 +140,10 @@ def rows(it):
             r |= {"t": t[1:-1], "role": "key"}
         elif t[:1] == "~":
             r |= {"t": t[1:], "role": "tiny"}
+        elif re.fullmatch(r"\[.+\]", t):                                       # [小字] 放在胶囊框里
+            r |= {"t": t[1:-1], "role": "small", "pill": True}
+        elif re.fullmatch(r"_.+_", t):                                         # _词_ 只有一圈线
+            r |= {"t": t[1:-1], "role": "small", "hollow": .022, "wght": 800}
         out.append(r)
     if not any(r.get("role") == "key" for r in out):
         for r in reversed(out):
@@ -254,6 +262,7 @@ def _lay(it, W, H):
         xs.append(x + float(r.get("dx", 0)) * W)
     # 3 上下叠多紧
     g = [s["gap"] * min(min(ws[i].cap, ws[i + 1].cap), kw.cap / max(1., s["ratio"])) if "tiny" not in (rs[i]["role"], rs[i + 1]["role"]) else .85 * min(ws[i].cap, ws[i + 1].cap) for i in range(len(ws) - 1)]
+    g = [v + sum(.75 * ws[j].cap for j in (i, i + 1) if rs[j].get("pill")) for i, v in enumerate(g)]                    # 胶囊框要多留一点
     ys = _stack(ws, xs, g)
     if "ys" in it:                                                             # 每一行自己多高（一行在头后面、一行在胸前）
         ys = [y * H + w.cap / 2 for y, w in zip(it["ys"], ws)]
@@ -284,6 +293,7 @@ def hero(it, W, H):
     T, ink = float(it.get("at", 0)), it.get("ink", "#ffffff")
     lands = it.get("ats") or [T + (i - ki) * s["step"] for i in range(len(rs))]
     dark, one = hexbgr(ink).mean() < 128, solo(rs)
+    neon = it.get("neon", s.get("bloom") and not dark)                         # 重点那一行会不会发光：光字预设会，其他写 "neon": "#颜色" 或 true
     for i, (r, w, x, y) in enumerate(zip(rs, ws, xs, ys)):
         key = r["role"] == "key"
         how = r.get("in") or (it.get("in", s["in"]) if key else it.get("in_small", s["in_small"]))
@@ -295,13 +305,16 @@ def hero(it, W, H):
         bh = it.get("behind")
         if it.get("place") == "split" and i < ki and "ys" in it or bh and (bh is True or bh == "key" and key or bh == "small" and not key or isinstance(bh, list) and bh[i]):
             o["behind"] = True
+        shine = r.get("neon", neon if key else None)
+        shine = shine if isinstance(shine, str) else (s["tint"] if shine else None)
         for n, (dx, p, q) in enumerate(w.parts):
             thin = f == "neg" and one and not q.get("hot")                     # 一行里只有一个词反相，其他照旧白色
             yield {**({"t": p.text} if "count" not in r else {}), "font": q["font"], "wght": q["wght"], "it": q.get("it", False), "spacing": q.get("spacing", 0.), "hollow": q.get("hollow", 0.), "cap": p.cap / H,
                    "x": (x + ox + dx + p.ink_w / 2) / W, "y": (y + oy - p.cap / 2) / H, "at": a, "in": how, "out": it.get("out", s["out"]), "zoom": s["zoom"] if key else 1 + (s["zoom"] - 1) * .5, "bob": s["bob"] * (1 if key else .6) * it.get("shake", 1.),
                    "fill": s["tint"] if q.get("dye") and "fill" not in r else (s["tint"] if q.get("hot") or not one else ink) if f == "tint" else ink if thin else f, "shadow": 0 if dark else s["shadow"], "halo": s["halo"] * (1 if key else .7) * (-1 if dark else 1), "push": it.get("push", .012),
                    "land": lands[i] if lands[i] > 0 else a, "kick": s["kick"] * it.get("shake", 1.) if key and not n else 0., "role": r["role"], "style": style,
-                   **({"fill": "neg", "halo": 0, "shadow": .16} if it.get("_neg") and i >= it["_neg"] - 1 and "fill" not in r else {}),
+                   **({"fill": "neg", "halo": 0, "shadow": .16} if it.get("_neg") and i >= it["_neg"] - 1 and "fill" not in r and not shine else {}),
+                   **({"bloom": [shine, float(it.get("bloom", s.get("bloom", 1.)))], "fill": r.get("fill", shine)} if shine and (not one or q.get("hot")) else {}), **({"pill": [ink, False]} if r.get("pill") else {}),
                    "sfx": None if it.get("mute") or n else r.get("sfx", it.get("sfx", s["sfx"][0]) if key else s["sfx"][2] if r["role"] == "small" else None), "lead": None if it.get("mute") or n or not key else s["sfx"][1], **o}
 
 
@@ -437,6 +450,18 @@ def flank(it, W, H, person, hd, ims):
 LAYOUT = {"hero": hero, "poster": poster, "talk": talk, "around": around}
 
 
+def more():
+    """其他几个档案里的排版也放进同一张表：光字（glow_type）、卡片（cards）。"""
+    import glow_type
+    LAYOUT.update(glow_type.LAYOUT)
+    try:
+        import cards
+        LAYOUT.update(cards.LAYOUT)
+    except ImportError:
+        pass
+    return LAYOUT
+
+
 # ---------- 自己找空的地方、自己挑看得到的颜色 ----------
 def calm(ims, bw, bh, want=(.5, .30), person=None, tag=None, far=.48, near=None):
     """画面哪里最空？ims = 这组字在的那段时间的几格。回传 (x, y)。x 只挑左、中、右，字才不会乱放。tag = 标注那一块 (左, 上, 右, 下)，不去撞它。
@@ -504,7 +529,8 @@ def _tuck(ws, xs, ys, W, H, person, hd):
     m = np.pad(person, ((1, 0), (1, 0))).cumsum(0).cumsum(1)
     area = lambda x0, y0, x1, y1: float(m[y1, x1] - m[y0, x1] - m[y1, x0] + m[y0, x0]) / max(1, (x1 - x0) * (y1 - y0))
     c = lambda v, z: int(min(max(round(v), 0), z))
-    most = .24 if any(is_cjk(g) for w in ws for _, p, _ in w.parts for g in p.text) else .56          # 方块字挡一半就认不出了
+    zh = any(is_cjk(g) for w in ws for _, p, _ in w.parts for g in p.text)
+    most, spare = .24 if zh else .56, None                                      # 方块字挡一半就认不出了
     for low in np.arange(hd[1] + .62 * hd[2], hd[1], -.02 * hd[2]):             # 从额头开始往上找
         if low - (end - top) < .10 * H:
             continue
@@ -518,7 +544,11 @@ def _tuck(ws, xs, ys, W, H, person, hd):
                     if num:
                         nums.append(hidden[-1])
         if (0 if nums[1:] else .08) <= max(hidden) <= most and max(nums) <= .05 and np.mean(hidden) <= .30:
-            return low, True
+            if max(hidden) <= .75 * most and sum(v > .5 * most for v in hidden) <= max(1, .2 * len(hidden)):
+                return low, True                                               # 只有一两个字母被头发咬到一角：一眼读得出
+            spare = low if spare is None else spare                            # 读得出，但中间好几个字母都少一截：再往上找更好的，找不到才用它
+    if spare is not None:
+        return spare, True
     low = max(.10 * H + end - top, hd[1] - .012 * H)
     return low, low <= hd[1] + .01 * H
 

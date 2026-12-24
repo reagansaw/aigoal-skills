@@ -2,6 +2,30 @@
 
 只学做法：镜头怎样走、怎样接、字什么时候落地。不搬人家的画面、台词、价钱、项目资料、人。新的放前面。
 
+## 2026-12-25 · 学闪现、闪走、空屋变装修、会亮的字、位置卡、音效
+
+指定的一支一格一格看完，再找同类的对照。整理好的做法在 [people.md](people.md)、[furnish.md](furnish.md)、[glow.md](glow.md)、[cards.md](cards.md)、[music.md](music.md)「音效」。声音量的是波形，没有用耳朵听。
+
+**共同的规律：换地方以前，先让人不见，给观众看半秒空的地方；字和画面里的东西一样，会亮、会退、会被挡；每一刀都有一声带低音的「呼」。**
+
+| 片 | 最值得看的 |
+|---|---|
+| **[DeVp1cryAru](https://www.instagram.com/reel/DeVp1cryAru/)**（指定的） | 3.35–4.55 镜头退，字跟着缩小，人和字同一格不见，空的客厅晃一下；5.2–6.5 空的客厅，家具每 0.1 秒来一件；6.95 过亮，人从光里出来；11.8–13.6 凉亭从天上掉下来，落地那格换成晚上；18.4–24.1 路名、三张照片卡、几分钟的大数字；27.7–37.9 每个设施一组字，永远同一个高度；54.2 整间房打转，人在 0.27 秒里出现 |
+| [DdZ9i73O2GT](https://www.instagram.com/reel/DdZ9i73O2GT/) | 人从不在到在：白影两格、真人两格、白影一格，机位完全没动 |
+| [DfuLqjFS57Y](https://www.instagram.com/reel/DfuLqjFS57Y/) | 1.73–2.0 户外的闪现：先是背景爆白、人正常，再倒过来 |
+| [DfzL8KuyAIq](https://www.instagram.com/reel/DfzL8KuyAIq/) | 4.0 人不见，空的走廊停 0.8 秒，一根暗的柱子擦过去就换地方 |
+| [DafOg8QTaAL](https://www.instagram.com/reel/DafOg8QTaAL/) | 4.44 人不见，镜头马上冲出去，5.12 落地 |
+| [DZKYkHXyNix](https://www.instagram.com/reel/DZKYkHXyNix/) | 19.7–20.2 家具一件一下鼓，半秒装完，再过半秒天黑灯亮 |
+| [DdGs8HcRd6j](https://www.instagram.com/reel/DdGs8HcRd6j/) | 慢的装修：一件一件浮出来，适合豪宅 |
+| [DhQYyhktnmM](https://www.instagram.com/reel/DhQYyhktnmM/) | 手写霓虹字在头后面；字亮那一下，整个画面爆白，只有字有颜色 |
+| [DKf4aCvy-Ix](https://www.instagram.com/reel/DKf4aCvy-Ix/) | 白天变晚上，灯留着亮；字先半透明一格，再变实 |
+| [DZ-dirTvhD-](https://www.instagram.com/reel/DZ-dirTvhD-/) | 几行字叠着往后缩小；爆白变晚上，字变成霓虹 |
+| [DIEwvWfP-x0](https://www.instagram.com/reel/DIEwvWfP-x0/) | 字一行一行站在阳台上，镜头走过去 |
+| [DcI2sUKxktO](https://www.instagram.com/reel/DcI2sUKxktO/) | 照片卡围着人转；胶囊框从一个小点打开 |
+| [Dcya4Foy-qY](https://www.instagram.com/reel/Dcya4Foy-qY/)、[De1XANDSFlb](https://www.instagram.com/reel/De1XANDSFlb/)、[Dg944w9yFR_](https://www.instagram.com/reel/Dg944w9yFR_/) | 三种讲位置：一张很宽的照片卡；会亮的路线加照片圆圈；一支针加胶囊字 |
+| [Db2xUCgyc33](https://www.instagram.com/reel/Db2xUCgyc33/) | 图表和小图标放在头后面，几乎没有运镜也不闷 |
+| [DNlQdltuLkz](https://www.instagram.com/reel/DNlQdltuLkz/) | 看得到剪辑线：每一刀一声重的，往上爬的声音停在刀口，过亮那几格是快门声 |
+
 ## 2026-12-24 · 学字体、留白、优雅、podcast
 
 这次只看三样：字用哪一种、放哪里、几时有字几时没有。整理好的做法在 [type-styles.md](type-styles.md)、[music.md](music.md)、[podcast-ip.md](podcast-ip.md)。只学做法，人家的脸、名字、台词、项目资料都不搬。
@@ -71,7 +95,7 @@
 |---|---|---|
 | [DaxRn6Nykxi](https://www.instagram.com/reel/DaxRn6Nykxi/) | 21.2 万 | 地皮先亮起蓝框 → 楼的线框一路长，镜头同时在转（7.7–8.5 秒）→ 变成盖好的楼 |
 | [Db2xUCgyc33](https://www.instagram.com/reel/Db2xUCgyc33/) | 13.4 万 | 几乎都是人在讲，靠一句一个大字和小图标撑起来。不是每支都要飞 |
-| [DeVp1cryAru](https://www.instagram.com/reel/DeVp1cryAru/) | 12 万 | 月供的数字站在房间里，镜头往后拉它就缩进去（3.7 秒）；家具飞出去剩空房（4.7）；凉亭从天上掉下来落在平台上（12.2）；一闪变成晚上（13.5） |
+| [DeVp1cryAru](https://www.instagram.com/reel/DeVp1cryAru/) | 12 万 | 月供的数字站在房间里，镜头往后拉它就缩进去（3.7 秒）；人和字同一格不见，剩下空的客厅（3.8），冲过去是另一间空房，家具一件一件飞进来（5.2）；凉亭从天上掉下来落在平台上（12.2）；一闪变成晚上（13.5） |
 | [Dagxh4hyf69](https://www.instagram.com/reel/Dagxh4hyf69/) | 11.2 万 | 过亮之后，排屋一秒里自己盖好，镜头同时在走（5.5–6.7）；发光的线沿着路跑过去（8.2–9.2）；暗的玻璃门推开就是花园（9.5–10.2）；隔着一片木板看进去，她在另一间房（22.3） |
 | [DZKYkHXyNix](https://www.instagram.com/reel/DZKYkHXyNix/) | 7.9 万 | 地皮蓝框 → 蓝色的楼冲上来，画面跟着转 → 过亮，楼盖好（12.5–14.3）；空房间家具一件一件来（19.7）；同一个角度白天变晚上（26.2） |
 | [DfCUBJKSTsy](https://www.instagram.com/reel/DfCUBJKSTsy/) | 7.7 万 | 地名写在海面上（5.2）；蓝线框长成楼（8.2–9.0）；地界描出来，同一格白天切晚上，字刚好出来（13.5） |
@@ -108,7 +132,7 @@
 | [DV53oLfkuCD](https://www.instagram.com/reel/DV53oLfkuCD/) | 3,600 | 同一间店面、同一个角度，换五种用途：仓库、咖啡店、餐厅、服装店、画室（34.6–40.2） |
 | [DWYlkmSyQ5j](https://www.instagram.com/reel/DWYlkmSyQ5j/) | 3,200 | 空房 → 沙发 → 地毯 → 灯亮 → 天黑，同一个角度，两秒（10.3–12.4） |
 
-**已经放进做法里的：** 最快那一格换东西；过亮落地；字写在天上、水上、草地上；地皮描边再长出一栋发光的楼（[hero-layouts.md](hero-layouts.md) 版式 19）；全部黑白，只有这个盘有颜色（版式 20）；天空当接点；同一个角度换东西。**现在的脚本做不到的：** 会转的 3D 线框楼、透明房子、家具一件一件掉下来，要另外用 3D 软件做，不要答应 agent。
+**已经放进做法里的：** 最快那一格换东西；过亮落地；字写在天上、水上、草地上；地皮描边再长出一栋发光的楼（[hero-layouts.md](hero-layouts.md) 版式 19）；全部黑白，只有这个盘有颜色（版式 20）；天空当接点；同一个角度换东西。**现在的脚本做不到的：** 会转的 3D 线框楼、透明房子，要另外用 3D 软件做，不要答应 agent。家具一件一件进来，2026-12-25 起做得到，看 [furnish.md](furnish.md)。
 
 # 2026-10 以前看过的 L17 四支
 

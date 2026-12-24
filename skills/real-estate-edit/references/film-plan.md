@@ -8,6 +8,7 @@ python3 "<本技能目录>/scripts/film.py" plan.json --still 3.2 5.9 看.jpg   
 python3 "<本技能目录>/scripts/film.py" plan.json --grid 开场1 0.8 格.jpg    # 印格线，量地面四个角
 python3 "<本技能目录>/scripts/film.py" plan.json --draft --out 小样.mp4    # 一半大小，快四倍，先看顺不顺
 python3 "<本技能目录>/scripts/motion.py" --film 小样.mp4 --plan plan.json   # 每一刀顺不顺、有没有踩到拍子
+FILM_DRAFT=1 python3 "<本技能目录>/scripts/check_film.py" plan.json 小样.mp4   # 小样也可以先查一次，早一点看到字压脸、空镜对不准
 python3 "<本技能目录>/scripts/film.py" plan.json --out 片.mp4 --no-music   # 定了才出两版：有音乐、没有音乐
 python3 "<本技能目录>/scripts/check_film.py" plan.json 片.mp4 --facts 事实.md --sheet 检查.jpg
 ```
@@ -23,7 +24,7 @@ python3 "<本技能目录>/scripts/check_film.py" plan.json 片.mp4 --facts 事�
 | `base` | 素材文件夹，相对 plan.json |
 | `note` `note_y` | 生成画面的标注，预设「效果示意  Artist's impression」。英文片写 `"Artist's impression"`。`note_y` 是它的高度：写了 `style` 预设 0.70（在大字下面、文案上面），热闹款预设 0.142。叠到大字，`check_film.py` 会报 |
 | `ban` | 不可以出现的字，例如 `["项目名", "发展商名", "agent 名"]`。检查时会查大字、口播、标注；Mac 上还会每 0.2 秒读一次画面里原本印着的字（招牌、地图、楼顶，要装过 Xcode 命令行工具）。只有图案的 logo 机器认不出，要自己看 |
-| `style` | 整支片用哪一款字：`留白` `换体` `海报` `老电影` `细反` `细重` `窄高` `空心` `口播`，见 [type-styles.md](type-styles.md)。写了它，标注会自己搬去下面，把天空让给大字 |
+| `style` | 整支片用哪一款字：`留白` `换体` `海报` `老电影` `细反` `细重` `窄高` `空心` `光字` `口播`，见 [type-styles.md](type-styles.md)。写了它，标注会自己搬去下面，把天空让给大字 |
 | `tint` | 那一款字的强调色，例如 `"#ecd9bd"`。不写就用那一款原本的 |
 | `kick` | 大字落地时画面抖多重，预设 1。要重一点写 1.4，不要抖写 0 |
 | `shots` `over` `sound` | 镜头、跨镜头的东西、声音 |
@@ -34,15 +35,18 @@ python3 "<本技能目录>/scripts/check_film.py" plan.json 片.mp4 --facts 事�
 |---|---|
 | `id` | 白话名字，例如「房1」。声音和 `over` 靠它找位置 |
 | `src` | 影片或照片。照片会停着，要配 `cam` 才会动 |
+| `furnish` | 代替 `src`：空的房间、装修好的照片、分件图，家具一件一件进来。写法看 [furnish.md](furnish.md) |
 | `grow` | 代替 `src`：`[["空地.png",0],["四成.png",0.5]]`，几张同机位的图从下往上长。`reveal:"fade"` 改成慢慢变（白天变晚上），`grow_sec` 一次变多久 |
 | `in` `span` | 从素材第几秒开始、用掉几秒 |
 | `map` | 画面跟着口播或拍子走：`[[镜头第几秒, 素材第几秒], …]`。讲到 MRT 就让地图走到 MRT，等下一句的时候慢下来。写了它就不用 `in` `span` `ramp` |
 | `beats` 或 `sec` | 在片里放多久。卡点的片一律写 `beats` |
+| `smooth` | 变慢、变快的画面，脚本会自己补中间那几格，才不会一顿一顿。口播就在这一段影片里的镜头不会补，用真的那一格，脸才不会歪。别的镜头看到手、脸边上怪怪的，写 `false` |
 | `ramp` `peak` | 镜头自己的快慢。`fly` 飞过去那种（`peak` 是最快在哪里，0.36 = 三分一多一点）；`u` 两头快中间慢；`fs` 冲进来停住；`sf` 慢慢加速冲出去；`flat` 平均。没有写的话，照前后两刀自己决定。它看的是素材里镜头**真的走了多远**，不是看秒数，所以素材忽快忽慢也会被抹平 |
 | `power` | 快慢差多少，预设 1，0.5 温和一点 |
 | `crop` | `[中心x, 中心y, 放大]`，先裁好再动 |
 | `cam` | 后加的镜头动作：`{"z":[1,1.15],"x":[0,0.03],"y":[..],"r":[-2,1.5],"at":[0.5,0.45]}` |
 | `cut` `cut_at` `out_at` | 怎样进来（有哪几种看 [camera-moves.md](camera-moves.md)）；进来、出去对准哪一点 |
+| `pop` | `cut` 写 `appear`（人闪进来）的时候，挑哪一种：`flash` `strobe` `white`。看 [people.md](people.md) |
 | `cut_power` | 这一刀冲多大力，预设 1。写 `[刀前, 刀后]` 可以分开，例如 `[1, 3]`：下一个地方很小、要从很远冲过来 |
 | `light` | 进来第一格过亮：`white` 白、`burn` 橙色漏光。`light_power` 多亮（预设 1），`light_sec` 暗回来多快（预设 0.09）。画面本来就很亮，像白天的天空、白墙，写 0.5，不然字要等 0.2 秒才看得清 |
 | `hit` | 重击：晃、闪、撕一下。`true`、一个数字，或 `[{"on": 0, "power": 0.7}, {"on": 2, "power": 0.45, "glitch": 0.6, "light": 0}]`，`on` 是第几拍。写法在 [cuts.md](cuts.md) |
@@ -57,6 +61,8 @@ python3 "<本技能目录>/scripts/check_film.py" plan.json 片.mp4 --facts 事�
 | `style` | 只有这个镜头换另一款字，例如开场和片尾用 `海报`。一支片最多两款 |
 | `band` | 上下留黑边、画面变横的老电影样子：`0.78` 就是画面高度剩 78%。`band_color` 换黑边颜色 |
 | `hype` | 0 讲话、1 鼓全开。hype 镜头里有人讲话的话，那几秒鼓会自己退下去 |
+| `hush` | 这个镜头歌停不停。人闪走以后的空镜自己会停（底下留一个和弦慢慢收）；写 `0` 不要停，写 `"dead"` 连和弦都没有 |
+| `stop` | 下一刀以前，歌先收掉几秒，例如 `0.25`。后面那一刀会显得很重。一支片一两次 |
 | `text` | 这个镜头的字 |
 | `front` | `true` = 有叶子、柱子从镜头前面扫过去，字会躲到它后面，不会浮在上面。只认颜色暗、又跑得比后面快的东西 |
 | `blur` `grade` `mute` `person` | 模糊、统一调色（预设开）、不要转场声、有没有人要抠。有人站在字旁边但字不用躲到后面，写 `"person": false` 省时间 |
@@ -72,14 +78,16 @@ python3 "<本技能目录>/scripts/check_film.py" plan.json 片.mp4 --facts 事�
 | `talk` | 讲到哪个词出哪个词的小字，都在同一个位置 | `words`：`[[秒, "词"], …]`、`y` |
 | `around` | 讲到哪个词，细字就出现在头的左边、右边 | `words`：`[[秒, "词"], [秒, "词", "r"], …]`、`to` |
 
+**光字的五种**：`giant` `zigzag` `pillars` `fillup` `pair`，写法在 [glow.md](glow.md)。**位置、配套的小照片卡**：`cards`，写法在 [cards.md](cards.md)。它们也会自己避开脸、自己配音效。
+
 下面是自己一个字一个字摆的写法，热闹款才需要。
 
 一个词：`t`（或 `count`）、`font`（`round` `cond` `serif` `didone` `smile`，或自己品牌字体的档案位置）、`wght` 100–900、`it` 斜体、`w` 或 `cap` 定大小、`x` `y` 位置、`anchor` `l` `c` `r`、`rot` 角度、`spacing` 字距。
 
 - 时间：`at` 第几秒进、`to` 第几秒走，从这个镜头开始算。**要踩拍子就写 `on`**：`"on": 2` 是第 2 拍落地，动作会自己早一点开始，停下来那一刻刚好在拍子上。
-- 进来 `in`：`slam` 由很大砸下来（踩重拍的大字用这个）、`smear` 从下面拖着影子冲上来、`glitch` 闪两下才站稳、`pop` 弹、`grow` 由小到大、`shrink` 由大到小、`rise` 升、`fade` 淡、`wipe` 从左揭开、`slide_l` `slide_r` 从旁边滑进、`drop` 字母一个个掉下来、`letters` 一个个升、`type` 打字、`pop_l` 一个个弹、`cut` 直接出现。
-- 离开 `out`：`cut` `fade` `up`（往上走）`through`（镜头从字中间穿过去）`glitch`（闪一下不见）。
-- 跟着画面走 `stick`：`true` 一直粘在画面里那个位置；`0.5` 跟一半；`"next"` 这个镜头站着不动，到下一个镜头才粘上去。没有写的话，镜头加速冲出去的最后 0.34 秒会自己跟着被甩走。
+- 进来 `in`：`slam` 由很大砸下来（踩重拍的大字用这个）、`smear` 从下面拖着影子冲上来、`glitch` 闪两下才站稳、`pop` 弹、`grow` 由小到大、`shrink` 由大到小、`rise` 升、`fade` 淡、`wipe` 从左揭开、`slide_l` `slide_r` 从旁边滑进、`drop` 字母一个个掉下来、`letters` 一个个升、`type` 打字、`pop_l` 一个个弹、`cut` 直接出现。会亮的几种（`ignite` `flicker` `ghost` `focus` `tumble`）看 [glow.md](glow.md)。
+- 离开 `out`：`cut` `fade` `up`（往上走）`through`（镜头从字中间穿过去）`glitch`（闪一下不见）`fling`（整团甩走）`tip`（往后倒下去）。
+- 跟着画面走 `stick`：`true` 一直粘在画面里那个位置，镜头推近它变大、退后它变小，像站在房间里；`0.5` 跟一半；`"next"` 这个镜头站着不动，到下一个镜头才粘上去。没有写的话，镜头加速冲出去的最后 0.34 秒会自己跟着被甩走。
 - **跨过看不见的接点**：`to` 写得比镜头长，后面那一刀又是 `join`，字就会留到下一个镜头。下一个是 `ramp:"fly"` 的话，镜头一起飞，字就跟着画面被带走。
 - 位置关系：`behind` 躲在人后面、`hide` 躲在楼后面、`follow` 跟着人头、`track` + `region` + `ref` 钉在墙上。
 - `hide` 写成 `[左, 上, 右, 下]` 更稳：只有这一框里的楼可以挡字。夜景的云、远处的山就不会把字咬掉一块。
@@ -110,7 +118,7 @@ python3 "<本技能目录>/scripts/check_film.py" plan.json 片.mp4 --facts 事�
 ```
 
 - 配乐用 studio 的 AI Music（Suno），六种味道和音效的规矩看 [music.md](music.md)。
-- 音效会自己配：转场对准切点，大字落地同一格响、前面垫一口气，数字跑的时候滴滴响，太挤的会拿掉。`sfx_dir` 放剪映下载的 `lg-` 音效最好；不写就用 video-craft 自带的；没有装 video-craft，就用这里自己合成的。
+- 音效会自己配：转场最响那一刻在刀口前一点点，大字落地同一格响、前面垫一口气，数字跑的时候滴滴响，太挤的会拿掉。转场跟人声差不多响，旁边有人讲话会自己小 4 dB。每一种多响、怎样换成自己的档案，看 [music.md](music.md)。
 - `say` 一定要写讲了什么。检查的时候靠它对数字和错别字。
 - 人出现在画面里讲话：画面的 `in` 和声音的 `in` 要一样，镜头不可以变速。
 - 每个录音档会先调到一样响，音乐再压到比人声小 13 dB，hype 段放开。渲完会印两个数字。平常讲话：音乐小 11–16 dB 刚好，少过 11 听不清，大过 16 没有气氛，改 `music` 的 `db_talk`。hype 里讲话：小 4–9 dB 刚好，鼓要听得到，改 `db_over`。

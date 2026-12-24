@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """量一首歌：一分钟几拍、第一拍在第几秒、哪几小节重、鼓在哪里停、在哪里「掉下来」（drop）。运镜、转场、大字踩拍都靠这张表。
   python3 beat.py 歌.mp3                 自己量
-  python3 beat.py 歌.mp3 --bpm 120       已经知道几拍，只量第一拍
+  python3 beat.py 歌.mp3 --bpm 120       叫 AI 做 120 拍的歌：在 120 附近找它真正几拍（通常差一两拍，差四拍也有）
   python3 beat.py 歌.mp3 --beats 8 24    把第 8 到第 24 秒每一拍的轻重列出来
   python3 beat.py 歌.mp3 --plan plan.json --drop 名字     让鼓刚好在「名字」那个镜头打下来，印出可以直接贴的 arrange
   python3 beat.py 歌.mp3 --drop 8.5 --len 21.5          还没有剪辑单，就写名字在第几秒、全片几秒
@@ -21,6 +21,43 @@ def load(song):
     return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(song), "-ac", "1", "-ar", str(R), "-f", "f32le", "-"], capture_output=True, check=True).stdout, np.float32)
 
 
+def onsets(x):
+    """每一刻「有没有东西打下来」：低音和全部频率各算一半。"""
+    F = np.abs(np.fft.rfft(np.lib.stride_tricks.sliding_window_view(x, N)[::HOP] * np.hanning(N), axis=1))
+    rise = lambda m: np.maximum(np.diff(np.log1p(m * 20), axis=0), 0).sum(1)
+    low, full = rise(F[:, 1:8]), rise(F)
+    e = low / low.max() + full / full.max()
+    return e - e.mean()
+
+
+def strength(x, bpms):
+    """照这个拍速数下去，每一拍有多少东西刚好打在上面。写错拍速的歌，这个数字会掉到零附近。"""
+    e = onsets(x)
+    fr, idx = R / HOP, np.arange(len(e))
+    return [max(np.interp(np.arange(p, len(e), 60 / b * fr), idx, e).mean() for p in np.arange(0, 60 / b * fr, 1)) for b in bpms]
+
+
+def off_beat(song, cuts, bpm, arrange=None, speed=1.):
+    """剪辑单写的拍速对不对、每一刀离真正的鼓差几秒。回传 (歌真正几拍, 写的那个对不对, [每一刀差几秒])。"""
+    x = load(song)
+    real, t0, _ = measure(x)
+    near = min((bpm / speed * k for k in (.5, 1, 2)), key=lambda b: abs(b - real))
+    a, b = strength(x, [real, near])
+    right = abs(near - real) < .12 or b > .72 * a                            # 差 0.12 拍，一分钟才歪掉 0.05 秒
+    beat, out = 60 / real, []
+    segs, t = [], 0.
+    for u, v in arrange or [[0, len(x) / R]]:
+        segs.append((t, t + (v - u) / speed, u))
+        t = segs[-1][1]
+    for c in cuts:
+        for u, v, a in segs:
+            if u <= c < v + .001:
+                k = (a + (c - u) * speed - t0) / beat
+                out.append((k - round(k)) * beat / speed)
+                break
+    return real * speed, right, out
+
+
 def measure(x, bpm=None):
     """回传 bpm、第一拍、每一拍 [秒, 低音打多重, 中高音打多重, 有多响]（重的程度：1 = 全曲最重那几下）。"""
     F = np.abs(np.fft.rfft(np.lib.stride_tricks.sliding_window_view(x, N)[::HOP] * np.hanning(N), axis=1))
@@ -30,10 +67,9 @@ def measure(x, bpm=None):
     e -= e.mean()
     fr, idx = R / HOP, np.arange(len(e))
     score = lambda b, p: np.interp(np.arange(p, len(e), 60 / b * fr), idx, e).mean()
-    tempi = [bpm] if bpm else np.arange(84, 150, .1)
+    tempi = np.arange(bpm * .95, bpm * 1.05, .1) if bpm else np.arange(84, 150, .1)       # 写了 bpm 也只是附近找：AI 出的歌不会刚好照你叫的拍子
     _, b, ph = max((score(b, p), b, p) for b in tempi for p in np.arange(0, 60 / b * fr, 2))
-    if not bpm:
-        _, b, ph = max((score(q, p), q, p) for q in np.arange(b - .15, b + .16, .02) for p in np.arange(0, 60 / q * fr, 1))
+    _, b, ph = max((score(q, p), q, p) for q in np.arange(b - .15, b + .16, .02) for p in np.arange(0, 60 / q * fr, 1))
     t0, beat = ph / fr + N / 2 / R * .35, 60 / b                         # 一格分析窗有 46 毫秒宽，打下去那一刻在窗的后面一点
     P = F ** 2
     env = {k: np.sqrt(P[:, i:j].sum(1)) for k, (i, j) in {"low": (1, 7), "mid": (24, 200), "all": (1, 400)}.items()}
@@ -154,6 +190,8 @@ def main():
     bpm, t0, q = measure(x, a.bpm)
     beat = 60 / bpm
     k0 = bar_of(q)
+    if a.bpm and abs(bpm - a.bpm) > .3:
+        print(f"△ 你写 {a.bpm:g} 拍，这首歌真正是 {bpm:.2f} 拍。plan.json 的 bpm 要写 {bpm:.2f}，照 {a.bpm:g} 排，一分钟以后会歪掉 {abs(60 - 60 * a.bpm / bpm):.1f} 秒")
     if a.drop:
         ids, t = {}, 0.
         if a.plan:
