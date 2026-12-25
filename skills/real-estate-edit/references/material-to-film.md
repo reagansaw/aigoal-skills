@@ -54,7 +54,7 @@ python3 "<本技能目录>/scripts/intake.py" gaps 清点/清点.json
 
 `第几秒 · 歌到哪里 · 画面 · 讲什么 · 大字 · 素材从哪里来（真的 / 照片变影片 / 生成）`
 
-**挑字款。** 把 [字款一览](../assets/type-styles.jpg) 传给用户，请他挑一款；他没有意见就用「留白」。一支片只用一款，写在 `plan.json` 最外层的 `style`。细节看 [type-styles.md](type-styles.md)。
+**挑字款。** 把 [字款一览](../assets/type-styles.jpg) 传给用户，请他挑一款；他没有意见就用「留白」，讲华语的快节奏片用「[拼字](zh-type.md)」。一支片只用一款，写在 `plan.json` 最外层的 `style`。细节看 [type-styles.md](type-styles.md)。
 
 **挑开头。** 同时把 [开头一览](../assets/openings.jpg) 传给用户，十二种挑一种，照手上有什么素材来挑：[openings.md](openings.md)。用户说过「不是我要的」「不够高级」，多数是字的问题，回来这里换一款，不要在原来那款上面加特效。
 
@@ -86,7 +86,7 @@ python3 "<本技能目录>/scripts/intake.py" wipe 鸟瞰图.jpg 鸟瞰图-干�
 
 ## 5 剪
 
-1. 复制一份范例到素材旁边，换档名、换字，把【】全部换掉。先用 [plan-example-clean.json](../assets/plan-example-clean.json)（68 秒，留白款，字少）。有主持人、要快、字要会亮：[plan-example-glow.json](../assets/plan-example-glow.json)（42 秒，闪现、装修、位置卡都在里面）。要热闹、开卖：[plan-example-fly.json](../assets/plan-example-fly.json)（60 秒，一站一小节）。只有照片和裁两次的素材：[plan-example.json](../assets/plan-example.json)（50 秒，换成十款字的写法就是把 `text` 改成 `hero`）。都是做过的片原本的时间。
+1. 复制一份范例到素材旁边，换档名、换字，把【】全部换掉。先用 [plan-example-clean.json](../assets/plan-example-clean.json)（68 秒，留白款，字少）。有主持人、要快、字要会亮：[plan-example-glow.json](../assets/plan-example-glow.json)（42 秒，闪现、装修、位置卡都在里面）。讲华语：[plan-example-zh.json](../assets/plan-example-zh.json)（52 秒，边走边讲，讲到哪个字出哪个字）。要热闹、开卖：[plan-example-fly.json](../assets/plan-example-fly.json)（60 秒，一站一小节）。只有照片和裁两次的素材：[plan-example.json](../assets/plan-example.json)（50 秒，换成现在的字款，写法就是把 `text` 改成 `hero`）。都是做过的片原本的时间。
 2. 口播一句一句填进 `sound.voice`，`in` `to` 用 `../video-craft/tools/audio/transcribe.py` 的时间，切在没有声音的地方。没有装 video-craft，就用别的听写工具，或者请用户讲每一句从第几秒到第几秒。切错了不用怕，渲完会自己报哪一句切在声音中间、该改成第几秒。
 3. `beat.py 歌.mp3` 量几拍，**照量出来的数字**填 `bpm`，不要照你叫 AI 做的那个数字填。镜头排好以后跑 `beat.py 歌.mp3 --plan plan.json --drop 名字那个镜头的 id`，把印出来的 `arrange` 贴进去，鼓就会刚好在名字那一格打下来。
 4. `film.py --sheet` 看全片，`--still` 看每组大字。旁边够不够空、跟底下分不分得开、半秒读不读得完，这时候就要改好。

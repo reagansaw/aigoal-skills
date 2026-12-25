@@ -24,7 +24,7 @@ python3 "<本技能目录>/scripts/check_film.py" plan.json 片.mp4 --facts 事�
 | `base` | 素材文件夹，相对 plan.json |
 | `note` `note_y` | 生成画面的标注，预设「效果示意  Artist's impression」。英文片写 `"Artist's impression"`。`note_y` 是它的高度：写了 `style` 预设 0.70（在大字下面、文案上面），热闹款预设 0.142。叠到大字，`check_film.py` 会报 |
 | `ban` | 不可以出现的字，例如 `["项目名", "发展商名", "agent 名"]`。检查时会查大字、口播、标注；Mac 上还会每 0.2 秒读一次画面里原本印着的字（招牌、地图、楼顶，要装过 Xcode 命令行工具）。只有图案的 logo 机器认不出，要自己看 |
-| `style` | 整支片用哪一款字：`留白` `换体` `海报` `老电影` `细反` `细重` `窄高` `空心` `光字` `口播`，见 [type-styles.md](type-styles.md)。写了它，标注会自己搬去下面，把天空让给大字 |
+| `style` | 整支片用哪一款字：`留白` `换体` `海报` `老电影` `细反` `细重` `窄高` `空心` `光字` `拼字` `口播`，见 [type-styles.md](type-styles.md)。写了它，标注会自己搬去下面，把天空让给大字 |
 | `tint` | 那一款字的强调色，例如 `"#ecd9bd"`。不写就用那一款原本的 |
 | `kick` | 大字落地时画面抖多重，预设 1。要重一点写 1.4，不要抖写 0 |
 | `shots` `over` `sound` | 镜头、跨镜头的东西、声音 |
@@ -35,9 +35,10 @@ python3 "<本技能目录>/scripts/check_film.py" plan.json 片.mp4 --facts 事�
 |---|---|
 | `id` | 白话名字，例如「房1」。声音和 `over` 靠它找位置 |
 | `src` | 影片或照片。照片会停着，要配 `cam` 才会动 |
-| `furnish` | 代替 `src`：空的房间、装修好的照片、分件图，家具一件一件进来。写法看 [furnish.md](furnish.md) |
+| `furnish` | 代替 `src`：空的房间、装修好的照片、分件图。镜头一路往房间里走，家具边走边来。`walk` 是怎样走，`room` 是房间的线，不用写 `cam`。写法看 [furnish.md](furnish.md) |
 | `grow` | 代替 `src`：`[["空地.png",0],["四成.png",0.5]]`，几张同机位的图从下往上长。`reveal:"fade"` 改成慢慢变（白天变晚上），`grow_sec` 一次变多久 |
 | `in` `span` | 从素材第几秒开始、用掉几秒 |
+| `back` | 写 `true`，这段影片倒过来放，秒数从尾巴算起。绕楼那一段放一次给项目名，倒回来再放一次给片尾，看起来是两个镜头，不用多花点数。画面里有人、有车、有水就不要倒 |
 | `map` | 画面跟着口播或拍子走：`[[镜头第几秒, 素材第几秒], …]`。讲到 MRT 就让地图走到 MRT，等下一句的时候慢下来。写了它就不用 `in` `span` `ramp` |
 | `beats` 或 `sec` | 在片里放多久。卡点的片一律写 `beats` |
 | `smooth` | 变慢、变快的画面，脚本会自己补中间那几格，才不会一顿一顿。口播就在这一段影片里的镜头不会补，用真的那一格，脸才不会歪。别的镜头看到手、脸边上怪怪的，写 `false` |
@@ -78,14 +79,14 @@ python3 "<本技能目录>/scripts/check_film.py" plan.json 片.mp4 --facts 事�
 | `talk` | 讲到哪个词出哪个词的小字，都在同一个位置 | `words`：`[[秒, "词"], …]`、`y` |
 | `around` | 讲到哪个词，细字就出现在头的左边、右边 | `words`：`[[秒, "词"], [秒, "词", "r"], …]`、`to` |
 
-**光字的五种**：`giant` `zigzag` `pillars` `fillup` `pair`，写法在 [glow.md](glow.md)。**位置、配套的小照片卡**：`cards`，写法在 [cards.md](cards.md)。它们也会自己避开脸、自己配音效。
+**光字的五种**：`giant` `zigzag` `pillars` `fillup` `pair`，写法在 [glow.md](glow.md)。**华语拼字的七种**：`stamp` `nest` `figure` `step` `scatter` `sides` `grid`，写法在 [zh-type.md](zh-type.md)，第二个颜色写在最外层的 `tint2`。**位置、配套的小照片卡**：`cards`，写法在 [cards.md](cards.md)。它们也会自己避开脸、自己配音效。
 
 下面是自己一个字一个字摆的写法，热闹款才需要。
 
 一个词：`t`（或 `count`）、`font`（`round` `cond` `serif` `didone` `smile`，或自己品牌字体的档案位置）、`wght` 100–900、`it` 斜体、`w` 或 `cap` 定大小、`x` `y` 位置、`anchor` `l` `c` `r`、`rot` 角度、`spacing` 字距。
 
 - 时间：`at` 第几秒进、`to` 第几秒走，从这个镜头开始算。**要踩拍子就写 `on`**：`"on": 2` 是第 2 拍落地，动作会自己早一点开始，停下来那一刻刚好在拍子上。
-- 进来 `in`：`slam` 由很大砸下来（踩重拍的大字用这个）、`smear` 从下面拖着影子冲上来、`glitch` 闪两下才站稳、`pop` 弹、`grow` 由小到大、`shrink` 由大到小、`rise` 升、`fade` 淡、`wipe` 从左揭开、`slide_l` `slide_r` 从旁边滑进、`drop` 字母一个个掉下来、`letters` 一个个升、`type` 打字、`pop_l` 一个个弹、`cut` 直接出现。会亮的几种（`ignite` `flicker` `ghost` `focus` `tumble`）看 [glow.md](glow.md)。
+- 进来 `in`：`slam` 由很大砸下来（踩重拍的大字用这个）、`smear` 从下面拖着影子冲上来、`glitch` 闪两下才站稳、`pop` 弹、`grow` 由小到大、`shrink` 由大到小、`rise` 升、`fade` 淡、`wipe` 从左揭开、`slide_l` `slide_r` 从旁边滑进、`drop` 字母一个个掉下来、`letters` 一个个升、`type` 打字、`pop_l` 一个个弹、`cut` 直接出现。会亮的几种（`ignite` `flicker` `ghost` `focus` `tumble`）看 [glow.md](glow.md)。拼字的两种：`fall` 一个很大的字从上面掉下来，`ghosts` 一个字一个字先半透明一格再变实。
 - 离开 `out`：`cut` `fade` `up`（往上走）`through`（镜头从字中间穿过去）`glitch`（闪一下不见）`fling`（整团甩走）`tip`（往后倒下去）。
 - 跟着画面走 `stick`：`true` 一直粘在画面里那个位置，镜头推近它变大、退后它变小，像站在房间里；`0.5` 跟一半；`"next"` 这个镜头站着不动，到下一个镜头才粘上去。没有写的话，镜头加速冲出去的最后 0.34 秒会自己跟着被甩走。
 - **跨过看不见的接点**：`to` 写得比镜头长，后面那一刀又是 `join`，字就会留到下一个镜头。下一个是 `ramp:"fly"` 的话，镜头一起飞，字就跟着画面被带走。

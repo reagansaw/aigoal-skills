@@ -13,6 +13,7 @@ import cv2 as cv
 import numpy as np
 
 import type_styles as ts
+import zh_type as zt
 from property_type import T2, Word, clamp, hexbgr, is_cjk, out5
 
 RED, CYAN = "#ff4326", "#35e4ff"                                               # 参考片只用这两个亮的颜色，加白色
@@ -57,8 +58,10 @@ def _colour(it, s):
 
 
 def _lit(it, s, style, how):
-    """亮的那个词要带的几样东西。"""
+    """亮的那个词要带的几样东西。拼字那一款不发光，颜色跟着后面的画面走。"""
     c = _colour(it, s)
+    if style == "mix" and not it.get("neon"):
+        return {"fill": it.get("fill", "ink:" + c), "in": it.get("in", "fall" if len(str(it.get("t", "字字"))) == 1 else "ghosts"), "kick": .34 * it.get("shake", 1.), "sfx": None if it.get("mute") else it.get("sfx", "hit")}
     return {"fill": it.get("fill", c), "bloom": [c, float(it.get("bloom", 1.))], "in": it.get("in", how), "streak": float(it.get("streak", .0)), **({"blow": it["blow"]} if it.get("blow") else {}), **({"flare": it["flare"]} if "flare" in it else {}),
             "kick": .3 * it.get("shake", 1.), "sfx": None if it.get("mute") else it.get("sfx", "glow" if it.get("in", how) != "flicker" else "zap")}
 
@@ -150,7 +153,7 @@ def pillars(it, W, H):
         for i, t in enumerate(col):
             o = {**_base(it, s, style, "key"), "t": t, "font": f["font"], "wght": 900, "spacing": f["spacing"], "cap": cap, "x": x, "y": y0 + pitch * (i + .5), "at": T + (i + (.5 if x > .5 else 0)) * float(it.get("step", .07)), "in": "slam", "halo": .10, "behind": it.get("behind", "_hx" in it), "kick": 0.}
             o["land"] = o["at"] + .09
-            yield {**o, "fill": c, "rim": ["#ffffff", .034], "bloom": [c, .55], "shadow": .35, "sfx": None if it.get("mute") or x > .5 and L else "tap"}
+            yield {**o, **({"fill": "ink:" + c} if style == "mix" else {"fill": c, "bloom": [c, .55]}), "rim": ["#ffffff", .034], "shadow": .35, "sfx": None if it.get("mute") or x > .5 and L else "tap"}
 
 
 def fillup(it, W, H):
@@ -196,12 +199,14 @@ def pair(it, W, H):
         yield {**_base(it, s, style, "small"), "t": b, "font": "geo", "wght": 700, "spacing": .01 if not zh_(b) else .04, "cap": k, "x": it.get("x", .5), "y": y + cap / 2 + k * 1.95, "at": T + .05, "land": T + .12, "in": "cut", "pill": [ink, solid], "halo": .20 if ink == "#ffffff" else -.2, "fill": ink if not solid else "#15181d" if ink == "#ffffff" else "#ffffff", "sfx": None, **({"shadow": 0} if solid else {})}
 
 
-MAN = ("giant", "pillars", "fillup", "zigzag", "pair", "cards")                         # 这几种要先看画面：人站在哪里、底下是什么颜色
+MAN = ("giant", "pillars", "fillup", "zigzag", "pair", "cards", *zt.LAYOUT)                         # 这几种要先看画面：人站在哪里、底下是什么颜色
 
 
 def where(it, W, H, who, hd, ims, chin=None):
     """量头的位置、下巴、胸口的高度。没有人就照预设放。"""
     ty = it["type"]
+    if ty in zt.LAYOUT:
+        return zt.where(it, W, H, who, hd, ims, chin)
     if ty == "pair":
         g = ts.ground(ims, it.get("x", .5), it.get("y", .545) + .01, .60, .09)
         dark = g["lum"] > 182 and g["lo"] > 120

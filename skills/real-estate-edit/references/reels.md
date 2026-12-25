@@ -4,19 +4,21 @@
 
 ## 2026-12-25 · 学闪现、闪走、空屋变装修、会亮的字、位置卡、音效
 
-指定的一支一格一格看完，再找同类的对照。整理好的做法在 [people.md](people.md)、[furnish.md](furnish.md)、[glow.md](glow.md)、[cards.md](cards.md)、[music.md](music.md)「音效」。声音量的是波形，没有用耳朵听。
+指定的一支一格一格看完，再找同类的对照。整理好的做法在 [people.md](people.md)、[furnish.md](furnish.md)、[glow.md](glow.md)、[zh-type.md](zh-type.md)、[cards.md](cards.md)、[music.md](music.md)「音效」。声音量的是波形，没有用耳朵听。
 
 **共同的规律：换地方以前，先让人不见，给观众看半秒空的地方；字和画面里的东西一样，会亮、会退、会被挡；每一刀都有一声带低音的「呼」。**
 
 | 片 | 最值得看的 |
 |---|---|
-| **[DeVp1cryAru](https://www.instagram.com/reel/DeVp1cryAru/)**（指定的） | 3.35–4.55 镜头退，字跟着缩小，人和字同一格不见，空的客厅晃一下；5.2–6.5 空的客厅，家具每 0.1 秒来一件；6.95 过亮，人从光里出来；11.8–13.6 凉亭从天上掉下来，落地那格换成晚上；18.4–24.1 路名、三张照片卡、几分钟的大数字；27.7–37.9 每个设施一组字，永远同一个高度；54.2 整间房打转，人在 0.27 秒里出现 |
+| **[DeVp1cryAru](https://www.instagram.com/reel/DeVp1cryAru/)**（指定的） | 3.35–4.55 镜头退，字跟着缩小，人和字同一格不见，空的客厅晃一下；5.2–6.87 空的客厅，镜头一路往里走，家具每 0.1 秒来一件，走完直接冲进下一个镜头；6.95 过亮，人从光里出来；11.8–13.6 凉亭从天上掉下来，落地那格换成晚上；18.4–24.1 路名、三张照片卡、几分钟的大数字；27.7–37.9 每个设施一组字，永远同一个高度；54.2 整间房打转，人在 0.27 秒里出现 |
+| [DeVp1cryAru](https://www.instagram.com/reel/DeVp1cryAru/) 再看一次，只看华语大字 | 40.6–41.4 四种大小咬在一起；45.4–46.3 大字、空心字、英文叠成一块；数字几乎跟头一样高，旁边的字很小；一句话的字绕着人放，讲到哪个出哪个，有的字左半边实心、右半边空心；同一个橙色，压在白墙上变深红 |
+| [DZZo5U3yXcD](https://www.instagram.com/reel/DZZo5U3yXcD/) | 一个很大的字在头后面；几个词围着头成一个三角形；中文很小、英文又高又窄夹在中间；字贴在玻璃窗上，镜头走过去 |
 | [DdZ9i73O2GT](https://www.instagram.com/reel/DdZ9i73O2GT/) | 人从不在到在：白影两格、真人两格、白影一格，机位完全没动 |
 | [DfuLqjFS57Y](https://www.instagram.com/reel/DfuLqjFS57Y/) | 1.73–2.0 户外的闪现：先是背景爆白、人正常，再倒过来 |
 | [DfzL8KuyAIq](https://www.instagram.com/reel/DfzL8KuyAIq/) | 4.0 人不见，空的走廊停 0.8 秒，一根暗的柱子擦过去就换地方 |
 | [DafOg8QTaAL](https://www.instagram.com/reel/DafOg8QTaAL/) | 4.44 人不见，镜头马上冲出去，5.12 落地 |
-| [DZKYkHXyNix](https://www.instagram.com/reel/DZKYkHXyNix/) | 19.7–20.2 家具一件一下鼓，半秒装完，再过半秒天黑灯亮 |
-| [DdGs8HcRd6j](https://www.instagram.com/reel/DdGs8HcRd6j/) | 慢的装修：一件一件浮出来，适合豪宅 |
+| [DZKYkHXyNix](https://www.instagram.com/reel/DZKYkHXyNix/) | 19.7–20.2 家具一件一下鼓，半秒装完，再过半秒天黑灯亮。镜头往前走、也往旁边移，从头到尾没有停 |
+| [DdGs8HcRd6j](https://www.instagram.com/reel/DdGs8HcRd6j/) | 慢的装修：一件一件浮出来，镜头一直往里走，适合豪宅 |
 | [DhQYyhktnmM](https://www.instagram.com/reel/DhQYyhktnmM/) | 手写霓虹字在头后面；字亮那一下，整个画面爆白，只有字有颜色 |
 | [DKf4aCvy-Ix](https://www.instagram.com/reel/DKf4aCvy-Ix/) | 白天变晚上，灯留着亮；字先半透明一格，再变实 |
 | [DZ-dirTvhD-](https://www.instagram.com/reel/DZ-dirTvhD-/) | 几行字叠着往后缩小；爆白变晚上，字变成霓虹 |

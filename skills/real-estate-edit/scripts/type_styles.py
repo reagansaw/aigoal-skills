@@ -7,6 +7,7 @@
   around  讲到哪个词，哪个细字就出现在头的左边、右边"""
 import functools
 import math
+import pathlib
 import re
 
 import cv2 as cv
@@ -48,6 +49,9 @@ STYLES = {
     "glow": {"name": "光字", "small": {"font": "geo", "wght": 750, "spacing": -.035}, "bold": {"wght": 900}, "key": {"font": "geo", "wght": 900, "spacing": -.035}, "tiny": {"font": "geo", "wght": 500, "spacing": 0.},
              "ratio": 2.0, "w": .74, "cap": .070, "gap": .20, "align": "stagger", "y": .30, "in": "ignite", "in_small": "focus", "zoom": 1.05, "step": .10, "kick": .26, "bob": 0, "out": "cut", "halo": .14, "shadow": .30,
              "fill": "tint", "tint": "#ff4326", "bloom": 1., "sfx": ("glow", None, "blip")},
+    "mix": {"name": "拼字", "small": {"font": "geo", "wght": 800, "spacing": -.03}, "bold": {"wght": 900}, "key": {"font": "geo", "wght": 900, "spacing": -.035}, "tiny": {"font": "geo", "wght": 500, "spacing": 0.},
+            "ratio": 2.1, "w": .76, "cap": .092, "gap": .06, "align": "stagger", "y": .30, "in": "ghosts", "in_small": "ghosts", "zoom": 1.06, "step": .12, "kick": .34, "bob": 0, "out": "cut", "halo": .12, "shadow": .34,
+            "fill": "ink", "tint": "#ff5a26", "sfx": ("hit", None, "blip")},
 }
 NAMES = {v["name"]: k for k, v in STYLES.items()}
 # 中文没有斜体、没有大小写，方块字也不可以收太紧：每一款另外写
@@ -60,10 +64,11 @@ ZH = {"air": {"small": {"wght": 900, "spacing": 0.}, "key": {"wght": 100, "spaci
       "tall": {"small": {"wght": 100, "spacing": 0.}, "key": {"wght": 900, "spacing": 0.}, "gap": .20},
       "outline": {"small": {"wght": 900, "it": False, "spacing": 0.}, "key": {"wght": 900, "it": False, "spacing": .02}, "gap": .10},
       "talk": {"small": {"wght": 900, "spacing": -.01}, "key": {"wght": 900, "spacing": -.01}, "gap": .28},
-      "glow": {"small": {"wght": 900, "spacing": 0.}, "key": {"wght": 900, "spacing": 0.}, "gap": .30}}
+      "glow": {"small": {"wght": 900, "spacing": 0.}, "key": {"wght": 900, "spacing": 0.}, "gap": .30},
+      "mix": {"small": {"wght": 900, "spacing": 0.}, "key": {"wght": 900, "spacing": -.01, "hollow": -.010}, "gap": .10, "ratio": 2.1}}
 SPOT = {"sky": (.5, .285), "top": (.5, .19), "mid": (.5, .46), "chest": (.5, .555), "low": (.5, .585), "left": (.09, .30), "right": (.91, .30), "left_low": (.09, .62), "right_low": (.86, .62)}
 LOW = .64                                                                      # 大字的底不可以低过这里：再下去就是文案和账号名
-LEAD = {"land": .08, "up": .10, "mask": .24, "rush": .10, "fade": .08, "neon": .06, "slam": .09, "cut": 0., "pop": .06, "ignite": .08, "flicker": .0, "focus": .10, "ghost": 0., "tumble": .42}          # 动作开始以后多久，眼睛才觉得「到了」
+LEAD = {"land": .08, "up": .10, "mask": .24, "rush": .10, "fade": .08, "neon": .06, "slam": .09, "cut": 0., "pop": .06, "ignite": .08, "flicker": .0, "focus": .10, "ghost": 0., "tumble": .42, "fall": .12, "ghosts": .03}          # 动作开始以后多久，眼睛才觉得「到了」
 KEEP = ("out", "hide", "follow", "stick", "track", "region", "ref", "rot", "pin", "stem", "op", "glow", "sheen", "note", "_off", "streak", "blow", "flare", "hold")
 
 
@@ -298,7 +303,7 @@ def hero(it, W, H):
         key = r["role"] == "key"
         how = r.get("in") or (it.get("in", s["in"]) if key else it.get("in_small", s["in_small"]))
         a = max(0., lands[i] - LEAD.get(how, .06))
-        f = r.get("fill") or (it.get("fill", s["fill"] if s["fill"] in ("tint", "neg") else ink) if key or s.get("same") and r["role"] != "tiny" else ink)
+        f = r.get("fill") or (it.get("fill", s["fill"] if s["fill"] in ("tint", "neg") else "ink:" + s["tint"] if s["fill"] == "ink" else ink) if key or s.get("same") and r["role"] != "tiny" else ink)
         o = {k: v for k, v in it.items() if k in KEEP} | {k: v for k, v in r.items() if k in KEEP or k in ("count", "sec", "fmt")}
         if "to" in it:
             o["to"] = it["to"]
@@ -453,7 +458,8 @@ LAYOUT = {"hero": hero, "poster": poster, "talk": talk, "around": around}
 def more():
     """其他几个档案里的排版也放进同一张表：光字（glow_type）、卡片（cards）。"""
     import glow_type
-    LAYOUT.update(glow_type.LAYOUT)
+    import zh_type
+    LAYOUT.update({**glow_type.LAYOUT, **zh_type.LAYOUT})
     try:
         import cards
         LAYOUT.update(cards.LAYOUT)
@@ -596,6 +602,10 @@ def ready(p):
             q["style"] = pick(q["style"])
             if p.get("tint"):
                 q.setdefault("tint", p["tint"])
+            if p.get("tint2"):
+                q.setdefault("tint2", p["tint2"])
+            if q["style"] == "mix" and ("furnish" in s or s.get("cam") and pathlib.Path(str(s.get("src", ""))).suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")):
+                q.setdefault("stick", True)                                    # 拼字：字站在房间里，镜头走，字跟着变大
             if q.get("place") == "head":
                 q.setdefault("behind", True)                                   # 放头后面，就要抠人
             if "on" in q:                                                      # 重点刚好踩在这一拍上

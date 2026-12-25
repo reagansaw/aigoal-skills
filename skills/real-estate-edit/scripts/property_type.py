@@ -98,9 +98,10 @@ def face(role, cjk, wght, px):
 
 class Word:
     """一行字。width = 占画面宽多少像素；cap = 大写字母（或汉字）有多高；px = 直接给字号。三选一。
-    it = 斜体：那款字有真的斜体就用真的，没有就推斜 11 度。hollow = 空心，写线有多粗（字号的几分之几，0.02 左右）；写负数就是实心、胖一圈（刚好盖满同样粗的空心字，中间不会有一条缝）。"""
+    it = 斜体：那款字有真的斜体就用真的，没有就推斜 11 度。hollow = 空心，写线有多粗（字号的几分之几，0.02 左右）；写负数就是实心、胖一圈（刚好盖满同样粗的空心字，中间不会有一条缝）。
+    part = (从, 到)：只留这个词左右哪一截（0–1），用来做一半实心、一半空心。"""
 
-    def __init__(self, text, font="round", wght=900, it=False, track=0., width=None, cap=None, px=None, zh=.92, tab=False, hollow=0.):
+    def __init__(self, text, font="round", wght=900, it=False, track=0., width=None, cap=None, px=None, zh=.92, tab=False, hollow=0., part=None):
         if it is True and font + "_it" in FACES and not any(map(is_cjk, text)):
             font, it = font + "_it", 0
         self.text, self.slant = text, math.tan(math.radians(11)) if it is True else math.tan(math.radians(it or 0))
@@ -113,6 +114,9 @@ class Word:
         self.pad = p = max(4, round(px * .10))
         self.px, self.cap, self.base = px, c, p + asc
         self.w, self.h = math.ceil(w) + 2 * p, asc + desc + 2 * p
+        if part:                                                 # 只留左右哪一截：切口是直的一刀
+            a, b = part[0] * w, part[1] * w
+            g = [(m * ((np.arange(m.shape[1]) + x >= a) & (np.arange(m.shape[1]) + x < b)).astype(np.float32), x, y) for m, x, y in g]
         self.glyphs = [(m, x + p, y + p + asc) for m, x, y in g]
         self.full = self.alpha([(1, 0, 0, 1)] * len(self.glyphs))
         self.ink_w = w
@@ -181,10 +185,11 @@ def _local_fill(word, fill):
         return np.clip((t - 110) * 1.25 + (fill[2] if len(fill) > 2 else 118), 0, 255)
 
 
-def draw(frame, word, M, fill=("solid", WHITE), *, state=None, op=1., person=None, keep=None, thick=0, side=None, shadow=.35, glow=None, wipe=None, lift=None, sheen=None, soft=0., offset=0):
+def draw(frame, word, M, fill=("solid", WHITE), *, state=None, op=1., person=None, keep=None, thick=0, side=None, shadow=.35, glow=None, wipe=None, lift=None, sheen=None, soft=0., offset=0, under=None):
     """把一个词画上去（直接改 frame）。
     M：字的像素 → 画面像素的 3×3；给一串 M 就平均成动态模糊。person：人的遮罩，字躲到人后面。keep：只在这块遮罩里画（天空，字躲到楼后面）。
-    thick：字的厚度（像素，向下）。glow：(颜色, 强度)。wipe：0–1 从左揭开。lift：0–1 从自己脚下升上来（下面的看不到）。sheen：0–1 一道光扫过。"""
+    thick：字的厚度（像素，向下）。glow：(颜色, 强度)。wipe：0–1 从左揭开。lift：0–1 从自己脚下升上来（下面的看不到）。sheen：0–1 一道光扫过。
+    under：颜色跟着画面走的字，要看哪一张画面（先描了边的字，要看描边以前的）。"""
     if op <= .004:
         return frame
     Ms = [np.asarray(m, np.float64) for m in (M if isinstance(M, (list, tuple)) else [M])]
@@ -237,7 +242,7 @@ def draw(frame, word, M, fill=("solid", WHITE), *, state=None, op=1., person=Non
         d = (255 - 2 * b).mean(-1, keepdims=True)
         F = np.clip(255 - b + up * np.maximum(0, 95 - np.sign(up) * d), 0, 255)
     elif fill[0] == "map":                               # 颜色从底下的画面来：亮暗映射到一条色带
-        F = ink(frame[y0:y1, x0:x1], fill[1], offset).astype(np.float32)
+        F = ink((frame if under is None else under)[y0:y1, x0:x1], fill[1], offset).astype(np.float32)
         if len(fill) > 2:                                # 再往一个颜色靠，画面太花时更好读
             F += (hexbgr(fill[2]) - F) * .45
     else:
@@ -395,7 +400,8 @@ def letters(t, n, how="drop", gap=.045, dur=.16):
         p = (t - i * gap) / dur
         q = out3(p)
         o.append({"drop": (clamp(p * 2), 0, -(1 - q) * .55, 1), "rise": (clamp(p * 2), 0, (1 - q) * .4, 1),
-                  "pop": (clamp(p * 3), 0, 0, .45 + .55 * back(p)), "type": (1. if p > 0 else 0., 0, 0, 1)}[how])
+                  "pop": (clamp(p * 3), 0, 0, .45 + .55 * back(p)), "type": (1. if p > 0 else 0., 0, 0, 1),
+                  "ghosts": (0. if p <= 0 else .40 if t - i * gap < .058 else 1., 0, -.10 * (1 - q), 1 + .12 * (1 - q))}[how])          # 一个字一个字来：先半透明一格多，再变实
     return o
 
 

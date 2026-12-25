@@ -1,6 +1,8 @@
 """Frame helpers for portrait tours. Inputs are uint8 OpenCV BGR frames.
 Masks are single-channel uint8 (white = opaque). No file or network I/O.
 """
+import colorsys
+import functools
 import math
 
 import cv2 as cv
@@ -21,6 +23,18 @@ PALETTES = {
 }
 
 
+@functools.lru_cache(64)
+def live(c):
+    """从一个颜色配出一条色带：后面越亮，字越深（橙会走向绛红，青会走向蓝）；后面越暗，字越亮。"""
+    h, s, v = colorsys.rgb_to_hsv(*(int(c.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4)))
+    warm = h < .20 or h > .83
+    def at(turn, sat, val):
+        r = colorsys.hsv_to_rgb((h + turn / 360) % 1, min(1, s * sat), min(1, v * val))
+        return "%02x%02x%02x" % tuple(round(x * 255) for x in r)
+    stops = [(-26, 1.12, .66), (-18, 1.10, .80), (-7, 1.04, .94), (0, 1, 1), (6, .92, 1.04), (12, .82, 1.1)] if warm else [(12, 1.2, .74), (8, 1.15, .84), (3, 1.08, .93), (0, 1, 1), (-3, .86, 1.04), (-5, .70, 1.08)]
+    return _palette(*(at(*x) for x in stops))
+
+
 def _check(frame):
     if frame.dtype != np.uint8 or frame.ndim != 3 or frame.shape[2] != 3 or not frame.size:
         raise ValueError("Expected a nonempty uint8 BGR frame")
@@ -31,6 +45,11 @@ def ink(frame, tone="fire", offset=0):
     _check(frame)
     if tone == "difference":
         return 255 - frame
+    if tone.startswith("ink:"):
+        h, w = frame.shape[:2]
+        small = cv.resize(frame, (max(2, w // 7), max(2, h // 7)), interpolation=cv.INTER_AREA)
+        g = cv.resize(cv.cvtColor(cv.GaussianBlur(small, (5, 5), 1.15), cv.COLOR_BGR2GRAY), (w, h)).astype(np.float32)
+        return live(tone[4:])[np.clip((255 - g) * .74 + 70 + offset, 0, 255).astype(np.uint8)]
     if tone not in PALETTES:
         raise ValueError(f"Unknown tone: {tone}")
     h, w = frame.shape[:2]

@@ -293,6 +293,9 @@ def find_cuts(dif):
     return out
 
 
+PEOPLE = {"vanish": "闪走", "appear": "闪现", "swap": "换地方", "pillar": "柱子擦过"}          # 人的把戏：地方没有换，本来就不用冲
+
+
 def judge(v, c, fps, kind=None, hit=False):
     """第 c 格是刀后第一格。回传 (这是哪一种接法, ✓ / ✗ / 空, 一句话, 刀前 6 格, 刀后 8 格)。"""
     k = fps / 30
@@ -301,7 +304,10 @@ def judge(v, c, fps, kind=None, hit=False):
     a, b = max(pre[:2]), max(post[:2])
     if kind == "join" and not hit:                                        # 接点上写了重击的，那一格本来就要跳一下，往下算重击
         r = (a + .15) / (b + .15)
-        return "看不见的接", "✓" if .33 < r < 3 else "✗", "" if .33 < r < 3 else f"接的那一刻速度从 {a:.1f} 变成 {b:.1f}：两边的头尾留一样的速度（ramp fly 的 peak 移一点，或改 map）", pre, post
+        ok = .33 < r < 3 or max(a, b) < .4                                # 两边都慢到 0.4 以下：从停住变成慢慢走，眼睛看不出
+        return "看不见的接", "✓" if ok else "✗", "" if ok else f"接的那一刻速度从 {a:.1f} 变成 {b:.1f}：两边的头尾留一样的速度（ramp fly 的 peak 移一点，或改 map）", pre, post
+    if kind in PEOPLE and not hit:
+        return PEOPLE[kind], "", "", pre, post
     if hit or kind in ("slam", "flash"):
         return "重击", "", "", pre, post
     if a < 1.1 and b < 1.1:
@@ -351,7 +357,7 @@ def film_report(film, plan=None, song=None):
         kind, ok, why, a, b = judge(v, c, fps, kinds.get(c), any(abs(h - c / fps) < .05 for h in hits))
         if kind == "看不见的接" and swerve(way, c) and not any(-.1 < c / fps - h < .7 for h in shook):
             ok, why = "✗", swerve(way, c)
-        n[kind] += 1
+        n[kind] = n.get(kind, 0) + 1
         d = near(c / fps, beats)
         rows.append((ok, d, kind))
         print(f"{ok or ' '} {c / fps:5.2f}  {kind:5s} {names.get(c, ''):8s} " + " ".join(f"{x:4.1f}" for x in a[5::-1]) + "  |  " + " ".join(f"{x:4.1f}" for x in b[:9]) + (f"   {d * 1000:+4.0f} 毫秒" if beats is not None else "") + (f"\n      ↳ {why}" if why else ""))
@@ -361,6 +367,10 @@ def film_report(film, plan=None, song=None):
     print(f"镜头中间平常每秒走 {np.median(inside):.2f} 个画面宽（参考片 0.15–0.3；低过 0.08 像照片，高过 0.6 看不清）")
     if np.median(inside) < .075:
         print("△ 接点再顺，镜头中间还是像照片：素材走得不够远。房间先退到门外再推进来（door + push），站和站用 fly 飞过去；手上的影片把 span 加长，多走一点路。")
+    who = {0: p["shots"][0].get("id", "") if p else "", **names}
+    slow = [] if p and p.get("style") in ("口播", "talk") else [(who.get(a) or f"{a / fps:.1f} 秒那个", float(np.median(q))) for a, b in zip([0, *cs], [*cs, len(v)]) if b - a > 1.4 * fps and np.median(q := v[a + round(.3 * fps):b - round(.3 * fps)]) < .06]
+    if slow:
+        print("△ 慢得像停住的镜头：" + "、".join(f"「{x}」一秒走 {y:.2f}" for x, y in slow) + "。片尾、项目名常常犯：换一段绕楼的（同一段加 back 倒过来放也可以），或者 cam 推多一点")
     dead = [(a, b) for a, b in _still(v, fps)]
     if dead:
         print("△ 画面几乎停住的地方：" + "、".join(f"{a:.1f}–{b:.1f} 秒" for a, b in dead))

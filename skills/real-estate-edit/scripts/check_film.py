@@ -28,18 +28,22 @@ ZH = {c: i for i, c in enumerate("零一二三四五六七八九")} | {"两": 2,
 
 
 def zh_num(s):
-    """四十六 → 46，一百二十万 → 1200000。"""
-    total = part = n = 0
+    """四十六 → 46，一百二十万 → 1200000，两百六 → 260，五百零八千 → 508000（大马讲法）。"""
+    if len(s) > 1 and not set(s) & set("十百千万亿"):           # 一个一个数字念：二零二九 = 2029
+        return int("".join(str(ZH[c]) for c in s))
+    total = part = n = unit = 0                                # unit = 刚念过的单位，后面直接跟一个数字就是它的十分之一
     for c in s:
         if c in ZH:
-            n = ZH[c]
+            n, unit = ZH[c], unit if ZH[c] else 0              # 念了「零」：两百零六 = 206
+        elif c == "千" and part:                               # 前面已经有几十、几百：整个乘一千
+            part, n, unit = (part + n) * 1000, 0, 1000
         elif c in "十百千":
-            part += (n or 1) * {"十": 10, "百": 100, "千": 1000}[c]
-            n = 0
+            unit = {"十": 10, "百": 100, "千": 1000}[c]
+            part, n = part + (n or 1) * unit, 0
         elif c in "万亿":
-            total = (total + part + n) * {"万": 10 ** 4, "亿": 10 ** 8}[c]
-            part = n = 0
-    return total + part + n
+            unit = {"万": 10 ** 4, "亿": 10 ** 8}[c]
+            total, part, n = (total + part + n) * unit, 0, 0
+    return total + part + n * (unit // 10 if unit > 10 and s[-1] in ZH else 1)
 
 
 def numbers(t):
@@ -79,7 +83,7 @@ def one(q, k, t0, sec):
         yield k, t0 + q["at"], t0 + min(sec, q.get("to", sec)), " ".join(x for x in q["n"] or () if x) or "〔照片卡〕", q
     elif "count" in q:
         yield k, t0 + q.get("at", 0), t0 + min(sec, q.get("to", sec)), q.get("fmt", "{:,}").format(q["count"][1]), q
-    elif q.get("t"):
+    elif q.get("t") and not q.get("part"):                    # 一半实心的字：空心那圈已经量过整个字
         yield k, t0 + q.get("at", 0), t0 + min(sec, q.get("to", sec)), q["t"], q
 
 
@@ -206,8 +210,12 @@ def faint(was, now, m, box, two=None):
     x0, y0, x1, y1 = box
     ink, rim = m, None
     if two and all(isinstance(c, str) for c in two):
-        a, b = (np.abs(now.astype(np.float32) - np.float32(film.pt.hexbgr(c))).sum(2) for c in two)
-        ink = m & (a < b).astype(np.uint8)
+        far = lambda c: np.abs(now.astype(np.float32) - np.float32(film.pt.hexbgr(c))).sum(2)
+        b = far(two[1])
+        if two[0].startswith("ink:"):                                         # 颜色跟着画面变深变浅的字：离描边够远的就是字
+            ink = m & (b > .4 * np.abs(film.pt.hexbgr(two[0][4:]) - film.pt.hexbgr(two[1])).sum()).astype(np.uint8)
+        else:
+            ink = m & (far(two[0]) < b).astype(np.uint8)
         rim = cv.cvtColor(np.float32([[film.pt.hexbgr(two[1])]]) / 255, cv.COLOR_BGR2LAB)[0, 0]
     k = max(6, (y1 - y0) // 2)
     y0, y1, x0, x1 = max(0, y0 - k // 2), min(m.shape[0], y1 + k // 2), max(0, x0 - k // 2), min(m.shape[1], x1 + k // 2)
@@ -227,6 +235,8 @@ def faint(was, now, m, box, two=None):
 
 def wording(q):
     """一组大字连起来念是什么。"""
+    if q.get("type") in film.gt.zt.LAYOUT:
+        return film.gt.zt.reading(q)
     ls = q.get("lines") or q.get("words") or ([*q.get("left", []), *q.get("right", [])] if q.get("type") == "pillars" else [q.get("title", q.get("t", "")), q.get("unit", ""), q.get("under", ""), *q.get("say", [])])
     t = " ".join(str(x.get("t", "") if isinstance(x, dict) else x[-1] if isinstance(x, (list, tuple)) else x) for x in ls if x)
     return re.sub(r"[*~\[\]]|(?<!\w)_|_(?!\w)", "", t).strip()
@@ -293,6 +303,17 @@ def like(w, t):
     return w in t or len(w) > 4 and any(difflib.SequenceMatcher(None, w, t[i:i + len(w)]).ratio() >= .8 for i in range(max(1, len(t) - len(w) + 1)))
 
 
+def pace(video, a, b):
+    """第 a 到 b 秒，镜头一秒走几个画面宽（只算镜头，飞进来的家具不算）。看不准就是 None。"""
+    import motion
+    fps, g, v = motion.size_of(video)[2], list(motion.grays(video, 216, None, a, max(.3, b - a))), []
+    for x, y in zip(g, g[1:]):
+        *way, _, sure = motion.step(x, y)
+        if sure > .12:
+            v.append(float(np.linalg.norm(way)) * fps)
+    return float(np.median(v)) if len(v) > 6 else None
+
+
 def run(cmd):
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     return r.stdout + r.stderr
@@ -343,8 +364,12 @@ def main():
         real, right, d = bt.off_beat(p["_base"] / m["src"], [s["_t"] for s in p["shots"][1:]], p.get("bpm", 125), m.get("arrange") or [[m.get("in", 0), 1e6]], m.get("speed", 1.))
         far = [f"{s.get('id')} {v * 1000:+.0f}" for s, v in zip(p["shots"][1:], d) if abs(v) > .07]
         mean = float(np.mean(np.abs(d))) * 1000 if d else 0.
+        z = np.mean(np.exp(2j * np.pi * np.array(d) * real / 60)) if d else 0.         # 每一刀都歪同样那么多 = 整首歌接早了、接晚了
+        same = float(np.angle(z)) / 2 / np.pi * 60 / real if abs(z) > .8 else 0.
         if not right:
             say("✗", f"拍速写错了：歌量到 {real:.2f} 拍，剪辑单写 {p.get('bpm', 125):g}。每一刀平均离鼓 {mean:.0f} 毫秒，越剪越歪。bpm 改成 {real:.2f}，arrange 用 beat.py 重新排")
+        elif abs(same) > .06:
+            say("✗", f"整支片跟鼓错开了 {abs(same) * 1000:.0f} 毫秒（差不多 {abs(same) * real / 60:.1f} 拍），每一刀都歪同样那么多。arrange 每一段的头、尾都{'减' if same > 0 else '加'} {abs(same):.2f} 秒")
         else:
             say("△" if mean > 35 or len(far) > len(d) * .2 else "✓", f"跟歌里真正的鼓比：每一刀平均差 {mean:.0f} 毫秒" + (f"。差超过 70 毫秒的：{'、'.join(far[:8])}" if far else ""))
 
@@ -360,8 +385,8 @@ def main():
     for k, x, y, t, q in L:
         if q is not None and y > x:
             jobs.setdefault(k, []).append((max(x + .02, p["shots"][k]["_t"] + q.get("_at", -9) + .15) if q.get("stick") is True else x + min(.5, (y - x) * .6), t, q))        # 粘在画面上会被带走的字，看它一开始在哪里
-            if q.get("stick") is True and p["shots"][k].get("cam") and y - x > .5:
-                jobs[k].append((y - 3 / p["fps"], t + "（镜头推近以后）", q))        # 镜头一推近，靠边的字会被推出画
+            if q.get("stick") and (p["shots"][k].get("cam") or p["shots"][k].get("furnish")) and y - x > .5:
+                jobs[k].append((y - (8 if p["shots"][k].get("furnish") else 3) / p["fps"], t + "（镜头推近以后）", q))        # 镜头一推近，靠边的字会被推出画
     with cf.ProcessPoolExecutor(film.workers()) as ex:
         seen = sorted((x for r in ex.map(look, [(a.plan, k, v) for k, v in jobs.items()]) for x in r), key=lambda x: x[1])
     n = 0
@@ -407,12 +432,17 @@ def main():
                 bad = max(bad, getattr(S, "apart", 0.))
             say("✗" if bad else "✓", f"「{name}」前面写了 join：" + ("两边不是同一个画面，会当硬切处理。要接得顺，前一段要走到素材最后一格、这一段从那一格开始生成；不然换一种转场（push、slam、甩镜）" if bad else "两边是同一个画面，接得上"))
         if s.get("furnish"):
-            from furnish import landings, same_room
+            from furnish import landings, path_of, same_room
             q, size = s["furnish"], p.get("size", [1080, 1920])
             line, new = same_room(*(film.cover(film.need(p["_base"] / q[x]), *size, s.get("crop")) for x in ("empty", "full")))
             if line < .55 or new > .80:
                 say("✗", f"「{name}」空屋和装修好的不是同一个角度（空屋里的墙角、天花线只剩 {line * 100:.0f}% 还在），会看到整间房换掉，不像装修。空屋要从装修好那张做（studio 的 bare），或者反过来（furnished）")
                 continue
+            if path_of(s).go < .06:
+                say("✗", f"「{name}」装修的时候镜头站着不动，看起来像投影片。拿掉 walk 那一栏（预设就会往里走），或者写 in、right、left、out")
+            slow = pace(a.film, s["_t"] + .30, s["_t"] + s["_n"] / p["fps"] - .30) if path_of(s).go >= .06 else None
+            if slow is not None and slow < .13:
+                say("△", f"「{name}」装修的时候镜头走得太慢（中间一秒只走画面宽的 {slow:.2f}，参考片是 0.15–0.30），看起来像停住。镜头缩短到 1.9–2.4 秒，或者 walk 换成 left、right、up，或者 power 写 1.2")
             got = landings(p, s)
             end = max((x[0] for x in got), default=0.)
             say("△" if len(got) < 3 or end > s["_n"] / p["fps"] - .15 else "✓", f"「{name}」装修：{len(got)} 件家具，{end:.2f} 秒装完" + ("。镜头太短，还没装完就切走了：sec 加长" if end > s["_n"] / p["fps"] - .15 else "。太少件，看不出在装修：加一张分件图（parts）" if len(got) < 3 else ""))
@@ -426,7 +456,7 @@ def main():
         share, each = on.mean(), total / len(T)
         off_ = np.flatnonzero(np.diff(np.concatenate([[1], on.astype(int), [1]])))
         rest = max([(b - a) / p["fps"] for a, b in zip(off_[::2], off_[1::2])], default=0)
-        lit = p.get("style") in ("光字", "glow")                # 光字那一路本来就是讲到哪里字到哪里，密很多
+        lit = p.get("style") in ("光字", "glow", "拼字", "mix")                # 光字、拼字那一路本来就是讲到哪里字到哪里，密很多
         full, tight = (.6, 3) if chat else (.92, 1.1) if lit else (.5, 4)
         say("△" if share > full or each < tight else "✓", f"大字 {len(T)} 组，平均 {each:.1f} 秒一组，占全片 {share * 100:.0f}%，最长 {rest:.1f} 秒没有大字" + ("。太满：参考片六成以上的时间没有大字，每 5 秒左右才一组。讲过就放掉，画面自己会讲" if share > full or each < tight else ""))
         kind = sorted({w["style"] for *_, ws in T for x in ws for w in x.get("words", [x]) if w.get("style")} - (set() if chat else {"talk"}))
@@ -458,7 +488,7 @@ def main():
     else:
         say("△", "没有给 --facts，数字没有对过资料")
     ban = [w for w in p.get("ban", []) if w.strip()]
-    whole = [wording(q) for s in p["shots"] for q in s.get("text", []) if q.get("type") in ("hero", *film.gt.LAYOUT)]          # 分成几行、几种粗细的，也要连起来看
+    whole = [wording(q) for s in p["shots"] for q in s.get("text", []) if q.get("type") in ("hero", *film.gt.LAYOUT, *film.gt.zt.LAYOUT)]          # 分成几行、几种粗细的，也要连起来看
     hit = sorted({(w, t) for w in ban for t in [t for *_, t, _ in L] + whole + said + [str(s.get("note", "")) for s in p["shots"]] if w.lower() in t.lower()})
     if ban:
         say("✗" if hit else "✓", "不可以出现的字：" + ("、".join(f"{w}（{t}）" for w, t in hit) if hit else f"大字、口播、标注都没有（查了 {'、'.join(ban)}）"))

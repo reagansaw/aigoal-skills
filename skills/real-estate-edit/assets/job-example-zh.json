@@ -1,0 +1,110 @@
+{
+ "name": "房地产 · 华语拼字 · 【项目名】",
+ "_说明": [
+  "配 plan-example-zh.json 用。这里有主持人三段讲话、五张空景、客厅转去电视墙那一段。楼和设施的影片看 job-example-fly.json，空房和分件图看 job-example-glow.json。",
+  "客厅转：照片要横的。a 是左半边，跟剪辑单里 客厅.jpg 那一格一样；b 是右半边。装修那一幕走完，甩镜接过来。",
+  "who 第一张是主持人的角色图：左边一张脸的近照，右边全身正面、背面。第二张是那个地方没有人的照片。声音放 15 秒干净的讲话。要他本人同意。",
+  "台词先过 aigoal-studio 的 normalize_dialogue。英文缩写写成 R-T-S 这样，才会一个字母一个字母念。",
+  "分两次跑：先跑三段讲话，听过、看过才跑空景（空景是从讲话的影片里拿一格做的）。at 写成他讲完那一秒，或者刚闪进来那一秒。",
+  "点数：讲话 8 秒、10 秒各 5 点，三段 15 点；客厅转 3 点；空景一张 0.13 点，五张 0.65 点。"
+ ],
+ "building": "the building",
+ "view": "street",
+ "work": "studio",
+ "images": [
+  {
+   "id": "空1",
+   "stage": "nobody",
+   "from": {
+    "clip": "素材/开场.mp4",
+    "at": 7.64
+   }
+  },
+  {
+   "id": "空2",
+   "stage": "nobody",
+   "from": {
+    "clip": "素材/位置.mp4",
+    "at": 0.56
+   }
+  },
+  {
+   "id": "空3",
+   "stage": "nobody",
+   "from": {
+    "clip": "素材/位置.mp4",
+    "at": 9.16
+   }
+  },
+  {
+   "id": "空4",
+   "stage": "nobody",
+   "from": {
+    "clip": "素材/价钱.mp4",
+    "at": 0.36
+   }
+  },
+  {
+   "id": "空5",
+   "stage": "nobody",
+   "from": {
+    "clip": "素材/价钱.mp4",
+    "at": 6.04
+   }
+  }
+ ],
+ "clips": [
+  {
+   "id": "开场",
+   "move": "talk",
+   "who": [
+    "素材/角色图.png",
+    "素材/池边没有人.png"
+   ],
+   "voice": "素材/主持人声音.mp3",
+   "sec": 8,
+   "shots": [],
+   "prompt": "@image1 is the character sheet of the presenter: a close photo of the real face on the left, the full body front and back. In every shot the presenter is exactly this person: same face, same hair, same body, same clothes, same jewellery. Show one person only, never the sheet, its grey background or its panels. @image2 is the empty place and its light: a rooftop pool on a high floor at sunset, no signs. Keep this place, these colours, this light and its deep shadows; a soft light keeps the face clear. @audio1 is the presenter's voice: use the same voice, tone and accent. The presenter speaks Mandarin Chinese with a natural Malaysian Chinese accent straight to the camera: cool, sure, quick, a little daring, not shouting. Exact lip sync, natural blinks. Vertical 9:16, filmed like a fashion commercial, smooth gimbal, the camera is always moving.\nShot 1, 0-2.6s: wide lens almost touching the water, camera low looking up, rippling water very near at the bottom of the frame. From the very first frame the presenter is already in the middle of a long powerful stride, big in the frame, head in the upper third with open sky above, walking fast straight towards the lens along the wet deck; the camera glides backwards slower than the walk, so the presenter grows from full body to waist up; strong wind whips the open blazer. 0.1-2.0s says: “每个 agent 都讲，很近。”\nShot 2, 2.6-8s, hard cut: waist up at eye level, 35 mm, still walking slowly towards the lens, the camera glides backwards at the same speed and drifts around to the left, so the pool and the sunset slide past behind; open sky above the head. 2.8-5.0s says: “讲的近，跟走的近，不一样。” one eyebrow lifts, a tiny shake of the head on the last three words. 5.4-6.1s says: “跟我走。” chin up, a small daring smile. Then mouth closed, holds the look into the lens until 8s.\nSay only these words, in this order, and add nothing. The presenter stays in the middle of the picture with free space on both sides and above the head. No music, no text, no subtitles, no numbers, no signs, no other people. Sound: the close clear voice, steps on wet stone, light wind."
+  },
+  {
+   "id": "位置",
+   "move": "talk",
+   "who": [
+    "素材/角色图.png",
+    "素材/花园没有人.png"
+   ],
+   "voice": "素材/主持人声音.mp3",
+   "sec": 10,
+   "shots": [],
+   "prompt": "@image1 is the character sheet of the presenter: a close photo of the real face on the left, the full body front and back. In every shot the presenter is exactly this person: same face, same hair, same body, same clothes, same jewellery. Show one person only, never the sheet, its grey background or its panels. @image2 is the empty place and its light: a garden at night with glowing arches and a path. Keep this place, these colours, this light and its deep shadows; a soft light keeps the face clear. @audio1 is the presenter's voice: use the same voice, tone and accent. The presenter speaks Mandarin Chinese with a natural Malaysian Chinese accent straight to the camera: cool, sure, quick, a little daring, not shouting. Exact lip sync, natural blinks. Vertical 9:16, filmed like a fashion commercial, smooth gimbal, the camera is always moving.\nOne single take without any cut, 0-10s: camera at chest height, 35 mm. The presenter walks calmly out of the glowing arches straight towards the lens along the path, waist up, the camera glides backwards at exactly the same speed, so the presenter's size stays the same and the arches grow smaller behind; the head stays at about 40 percent from the top. 0.3-3.0s says: “走去【车站】，大约九百九十九米。” one finger points down to the path. 3.5-5.5s says: “再走九十九，【商场】。” 6.1-8.3s says: “搭过去【地方】，预计九分钟。” chin up a little, a half smile. Then mouth closed, keeps looking into the lens until 10s.\nSay only these words, in this order, and add nothing. The presenter stays in the middle of the picture with free space on both sides and above the head. No music, no text, no subtitles, no numbers, no signs, no other people. Sound: the close clear voice, soft steps, quiet night garden."
+  },
+  {
+   "id": "价钱",
+   "move": "talk",
+   "who": [
+    "素材/角色图.png",
+    "素材/客厅.jpg"
+   ],
+   "voice": "素材/主持人声音.mp3",
+   "sec": 8,
+   "shots": [],
+   "prompt": "@image1 is the character sheet of the presenter: a close photo of the real face on the left, the full body front and back. In every shot the presenter is exactly this person: same face, same hair, same body, same clothes, same jewellery. Show one person only, never the sheet, its grey background or its panels. @image2 is the empty place and its light: the living room. Keep this place, these colours, this light and its deep shadows; a soft light keeps the face clear. @audio1 is the presenter's voice: use the same voice, tone and accent. The presenter speaks Mandarin Chinese with a natural Malaysian Chinese accent straight to the camera: cool, sure, quick, a little daring, not shouting. Exact lip sync, natural blinks. Vertical 9:16, filmed like a fashion commercial, smooth gimbal, the camera is always moving.\nOne single take without any cut, 0-8s: waist up at eye level, 35 mm, the presenter stands in the middle of the room behind the coffee table. The camera arcs slowly around the presenter from the left to the right and comes a little closer, so the lamps and the television wall slide past behind; the head stays at about 40 percent from the top. 0.2-2.1s says: “价钱，九百九十九千起。” relaxed. 2.7-4.6s says: “要平面图？留言 List。” a small nod. 4.9-5.8s says: “我 send 给你。” a warm small real smile. Then mouth closed, holds the smile until 8s.\nSay only these words, in this order, and add nothing. The presenter stays in the middle of the picture with free space on both sides and above the head. No music, no text, no subtitles, no numbers, no signs, no other people. Sound: the close clear voice, a quiet room."
+  },
+  {
+   "id": "客厅转",
+   "move": "pan",
+   "photo": "素材/客厅横的.jpg",
+   "a": [
+    0.2,
+    0.5,
+    1.0
+   ],
+   "b": [
+    0.75,
+    0.5,
+    1.0
+   ],
+   "what": "the television wall and the tall window"
+  }
+ ]
+}

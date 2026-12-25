@@ -1,6 +1,6 @@
 ---
 name: real-estate-edit
-description: 从 property agent 给的照片、效果图、brochure，做出一支竖屏楼盘片：开场大字、空地起楼、hype、位置、进屋、设施、叫人留言，一路做到成片。大字有十款整套的字体排版（留白、换体、海报、老电影、细反、细重、窄高、空心、光字、口播），出来带一点 zoom、一点 shake 和音效；主持人一闪就出现、讲完一闪就不见才转场；空屋家具一件一件飞进来，变成装修好；会亮的 glow 字；附近配套做成小照片卡，讲到哪张插哪张；配乐用 AIGOAL AI Music（就是 Suno），照参考片分六种味道。运镜像一支镜头飞到尾，画面、转场、大字、旁白全部踩在鼓上。缺的画面用 studio 生成，而且照着要剪的运镜去生成：站和站之间飞过去、门外走进房间、楼一路长镜头跟着升、从外墙钻进客厅。主持人打一下响指，世界就换掉。也拆解参考片、规划拍摄、剪走拍带看、做 Hero Text（人后字、会跑的数字、资料卡、地图路线）、反相大字、Speed Ramp，还有坐着讲的 AI 数字人 podcast。开头有十二种可以挑。用户说「楼盘片」「房产带看」「帮我做这个盘」「agent 给了素材」「照片变影片」「起楼」「还没建好」「hero text」「字体」「字款」「排版」「留白」「优雅」「字不够好看」「开头」「配乐」「AI 数字人」「podcast 剪法」「像 Elsie 那样」「运镜」「不够顺」「卡点」「转场」「弹指」「响指」「闪现」「人不见」「空屋变装修」「家具飞进来」「glow 字」「发光字」「霓虹字」「位置卡」「配套卡」「大字音效」「转场音效」「反相」「hype」「shake」「property video」「property tour」「new launch」「照这条楼盘片做」，或丢来示范单位照片、效果图、brochure 时用。新盘、二手、排屋、公寓、商铺都可以。
+description: 从 property agent 给的照片、效果图、brochure，做出一支竖屏楼盘片：开场大字、空地起楼、hype、位置、进屋、设施、叫人留言，一路做到成片。大字有十一款整套的字体排版（留白、换体、海报、老电影、细反、细重、窄高、空心、光字、拼字、口播），出来带一点 zoom、一点 shake 和音效；主持人一闪就出现、讲完一闪就不见才转场；空屋家具一件一件飞进来，镜头一路在走，变成装修好；会亮的 glow 字；华语大字有大有小、半实半空、咬成一块的七种拼法；附近配套做成小照片卡，讲到哪张插哪张；配乐用 AIGOAL AI Music（就是 Suno），照参考片分六种味道。运镜像一支镜头飞到尾，画面、转场、大字、旁白全部踩在鼓上。缺的画面用 studio 生成，而且照着要剪的运镜去生成：站和站之间飞过去、门外走进房间、楼一路长镜头跟着升、从外墙钻进客厅。主持人打一下响指，世界就换掉。也拆解参考片、规划拍摄、剪走拍带看、做 Hero Text（人后字、会跑的数字、资料卡、地图路线）、反相大字、Speed Ramp，还有坐着讲的 AI 数字人 podcast。开头有十二种可以挑。用户说「楼盘片」「房产带看」「帮我做这个盘」「agent 给了素材」「照片变影片」「起楼」「还没建好」「hero text」「字体」「字款」「排版」「留白」「优雅」「字不够好看」「开头」「配乐」「AI 数字人」「podcast 剪法」「像 Elsie 那样」「运镜」「不够顺」「卡点」「转场」「弹指」「响指」「闪现」「人不见」「空屋变装修」「家具飞进来」「glow 字」「发光字」「霓虹字」「华语大字」「中文排版」「拼字」「空心字」「位置卡」「配套卡」「大字音效」「转场音效」「反相」「hype」「shake」「property video」「property tour」「new launch」「照这条楼盘片做」，或丢来示范单位照片、效果图、brochure 时用。新盘、二手、排屋、公寓、商铺都可以。
 ---
 
 # 房产片
@@ -18,10 +18,11 @@ description: 从 property agent 给的照片、效果图、brochure，做出一�
 | 还没拍，要拍摄表 | [运镜](references/camera-moves.md) 有可以直接传给 agent 的拍法，[全片拍摄](references/full-tour.md) 有 60 秒拍摄示例 |
 | 给了参考片要拆 | 先看原片，再写每段的次序、运镜、字放哪里多大。对照 [参考片索引](references/reels.md)，要逐镜头条用 `../video-reverse/scripts/analyze_video.py` |
 | 开头不够吸引、想看有哪几种开头 | **[十二种开头](references/openings.md)**：优雅、留白炫酷、没有人出镜三组，先给用户看 [开头一览](assets/openings.jpg) |
-| 要改字、字不够高级、要留白或优雅 | **[字款](references/type-styles.md)**：十款挑一款，整支片只用这一款。搞笑、开卖那种热闹的片才用 [20 种版式](references/hero-layouts.md)。反相混合和 HTML 工程看 [标题与合成](references/titles.md) |
+| 要改字、字不够高级、要留白或优雅 | **[字款](references/type-styles.md)**：十一款挑一款，整支片只用这一款。搞笑、开卖那种热闹的片才用 [20 种版式](references/hero-layouts.md)。反相混合和 HTML 工程看 [标题与合成](references/titles.md) |
 | 要会亮的字、一句话错开排、数字灌满、字夹着人 | [光字](references/glow.md)，先给用户看 [光字一览](assets/glow.jpg) |
+| 讲华语的片：大字有大有小、空心、半实半空、中英夹着排 | [拼字](references/zh-type.md)，先给用户看 [拼字一览](assets/zh-type.jpg) |
 | 主持人闪出来、讲完闪不见再换地方 | [人闪进来、人闪走](references/people.md) |
-| 空屋变装修好、家具一件一件来 | [空屋变装修好](references/furnish.md) |
+| 空屋变装修好：镜头一路走进去，家具边走边来 | [空屋变装修好](references/furnish.md) |
 | 附近有什么、走路几分钟、设施一张一张介绍 | [位置卡、配套卡](references/cards.md) |
 | 要配乐、歌不对味、大字和转场要有声音 | [配乐和音效](references/music.md)：**配乐用 Suno，就是我们自己的 AIGOAL AI Music**（studio.aigoal.ai），照参考片分六种味道；音效脚本自己配 |
 | AI 数字人、一个人坐着分享、podcast | [坐着讲、像 podcast 那样剪](references/podcast-ip.md) |
@@ -38,12 +39,12 @@ description: 从 property agent 给的照片、效果图、brochure，做出一�
 
 人讲一句话拦下你 → 空地长成一栋楼 → 歌整个打下来那一下，项目名砸出来 → hype，鼓全开，一站一个名字 → 在哪里 → 人回来讲最重要那一句 → 从外墙钻进屋 → 房间一直换、资料卡不动 → 楼下有什么 → 叫人做一件事 → 片尾。
 
-**有主持人、要快、要年轻的片**，用闪现那一种：人讲一句 → 人和字同一格不见，空的地方停两拍 → 冲去夜景，层数一个一个灌满 → 项目名 → 空的池边，人闪进来讲位置，照片卡飞过来 → 人又不见 → 钻进屋，空房家具飞进来 → 主人房再来一次 → 一站一样设施 → 空的客厅，人闪进来讲价钱 → 不见 → 片尾。42 秒，范例在 [plan-example-glow.json](assets/plan-example-glow.json)。
+**有主持人、要快、要年轻的片**，用闪现那一种：人讲一句 → 人和字同一格不见，空的地方停两拍 → 冲去夜景，层数一个一个灌满 → 项目名 → 空的池边，人闪进来讲位置，照片卡飞过来 → 人又不见 → 钻进屋，空房家具飞进来 → 主人房再来一次 → 一站一样设施 → 空的客厅，人闪进来讲价钱 → 不见 → 片尾。42 秒，范例在 [plan-example-glow.json](assets/plan-example-glow.json)。讲华语的版本 52 秒，主持人边走边讲、讲到哪个字出哪个字，范例在 [plan-example-zh.json](assets/plan-example-zh.json)。
 
 **动手以前先定三样，后面才不会散。** 两张一览图同一条讯息传给用户，一次挑完：
 
 - **开头**：[开头一览](assets/openings.jpg)，十二种挑一种。没有意见，住宅新盘用「上面不动，下面一直换」接「四秒讲完一个新盘」，别墅和豪宅用「会动的海报」。
-- **字款**：[字款一览](assets/type-styles.jpg)，十款挑一款；没有意见，有主持人开口的新盘用「细反」，没有人的用「留白」，豪宅用「海报」加「换体」，要热闹、要会亮的字用「光字」。写在 `plan.json` 最外层的 `style`，整支片只用一款、只加一种颜色（光字可以两种）。
+- **字款**：[字款一览](assets/type-styles.jpg)，十一款挑一款；没有意见，有主持人开口的新盘用「细反」，没有人的用「留白」，豪宅用「海报」加「换体」，要热闹、要会亮的字用「光字」，讲华语的快节奏片用「拼字」。写在 `plan.json` 最外层的 `style`，整支片只用一款、只加一种颜色（光字、拼字可以两种）。
 - **歌**：用 AIGOAL AI Music（就是 Suno）照字款配一首，量过拍子才排镜头。
 
 秒数、鼓怎么进退、30 / 50 / 60 / 75 秒几个长度，看 [次序](references/order.md)。五样不能省：
@@ -64,9 +65,9 @@ description: 从 property agent 给的照片、效果图、brochure，做出一�
 | [beat.py](scripts/beat.py) | 量音乐几拍、小节线在哪里、哪里停下来、哪里整个打下来；算好歌怎样剪，让鼓刚好在名字那个镜头打下来 |
 | [motion.py](scripts/motion.py) | 量素材里镜头走得够不够远；出片后量每一刀顺不顺、有没有踩到拍子 |
 | [people.py](scripts/people.py) | 从同一段影片拼一张没有人的空镜，给闪现、闪走用。不用点数 |
-| [furnish.py](scripts/furnish.py) | 看家具分成哪几件、照什么次序进来，印出可以贴进镜头的那一段 |
+| [furnish.py](scripts/furnish.py) | 看家具分成哪几件、房间的线在哪里、镜头走进去是什么样子，印出可以贴进镜头的那一段 |
 | [snap.py](scripts/snap.py) | 弹指转场：一响，掉 50 层落到空地；或者从手指烧开，换成夜景。不用点数 |
-| [film.py](scripts/film.py) | 照 `plan.json` 出整支片：镜头、快慢、转场、闪现、装修、重击、十款字、位置卡、声音。大字自己找空的地方放、自己避开人和屋顶。`--draft` 先出一半大小的小样 |
+| [film.py](scripts/film.py) | 照 `plan.json` 出整支片：镜头、快慢、转场、闪现、装修、重击、十一款字、位置卡、声音。大字自己找空的地方放、自己避开人和屋顶。`--draft` 先出一半大小的小样 |
 | [check_film.py](scripts/check_film.py) | 出片后自己检查：字有没有压脸、出画、叠到标注，跟底下太像读不到、字款有没有混用、像不像大减价海报、哪一组没有音效、数字对不对得到资料、不可以出现的名字（Mac 上连招牌、地图里印着的字都会读）、标注、黑格、响度、空镜里人是不是真的不见了、家具装不装得完、卡片有没有盖到脸、亮的颜色会不会太多 |
 | [frames.py](scripts/frames.py) | 看参考片某个切点前后的原帧：`frames.py 片.mp4 23.13 cut.jpg --each 8` |
 | [property_v2.py](scripts/property_v2.py) | V2 彩色反相大字和转场的逐帧函数，给别的工程接 |
@@ -78,11 +79,13 @@ description: 从 property agent 给的照片、效果图、brochure，做出一�
 | [plan-example-clean.json](assets/plan-example-clean.json) | **先用这一份。** 68 秒，留白款，全片 14 组大字，一镜到底，全部踩拍。换 `style` 就是另一款 |
 | [plan-example-snap.json](assets/plan-example-snap.json) | 细反款，主持人讲一句、弹指掉到空地、起楼，片尾再弹一次烧成夜景 |
 | [plan-example-glow.json](assets/plan-example-glow.json) | 42 秒，光字款，主持人闪进来、闪走三次，空屋变装修两间，位置卡，全部踩拍 |
+| [plan-example-zh.json](assets/plan-example-zh.json) | 52 秒，讲华语，拼字款，主持人边走边讲，镜头走进空屋、家具一路装进来，25 组大字七种拼法 |
 | [plan-openings.json](assets/plan-openings.json) | 十二种开头，每一种都排好了，挑一组复制到最前面 |
 | [plan-example-podcast.json](assets/plan-example-podcast.json) | 10 秒，坐着讲，一段素材剪成 5 刀 |
 | [plan-example-fly.json](assets/plan-example-fly.json) | 60 秒，热闹款，一镜到底，开卖、炫技用 |
 | [plan-example.json](assets/plan-example.json) | 50 秒，热闹款，照片多、切得多 |
 | [job-example-glow.json](assets/job-example-glow.json) | 要用 studio 做的空镜、空房、分件图，配闪现和装修那一份 |
+| [job-example-zh.json](assets/job-example-zh.json) | 主持人三段会走的讲话（角色图加一张没有人的现场图）和五张空景，配华语那一份 |
 | [job-example-fly.json](assets/job-example-fly.json)、[job-example.json](assets/job-example.json) | 要用 studio 生成的影片：飞过去、起楼、钻进屋 |
 
 HTML 工程可以用 [hero.js](assets/hero.js) 和 [六段试排](assets/tour-example.js)。

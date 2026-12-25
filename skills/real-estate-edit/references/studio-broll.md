@@ -143,6 +143,22 @@ python3 "$S" run   素材单.json 起楼1 起楼2 起楼3 --go
 - 不写 `lang` 就是大马华语。一秒大约两个半英文词、4–5 个中文字，写多了会念得很赶。
 - 旁白和主持人要像同一个人：旁白的声音从主持人那段拿去做，不要另外找一把。
 
+### 讲话的时候，镜头也要在走
+
+讲话那几段最容易变成站着念稿。生成的时候就叫镜头走，后期推一推补不回来。三种写法，一支片里换着用（写进 `cam` 或自己的 `prompt`）：
+
+| 用在哪里 | 镜头怎样走 | 提示词 |
+|---|---|---|
+| 开场 | 低机位迎面走过来，越走越大 | `Wide lens low near the ground, looking up. She walks fast straight towards the lens in long strides, the camera glides backwards slower than she walks, so she grows from full body to waist up. Strong wind in the open blazer.` |
+| 讲位置 | 人走、镜头同样快往后退，后面的地方一路变小 | `She walks calmly straight towards the lens, the camera glides backwards at exactly her speed, so her size stays the same and the arches behind her grow smaller.` |
+| 讲价钱 | 人站着，镜头绕半圈再靠近一点 | `She stands in the middle of the room. The camera arcs slowly around her from the left to the right and comes a little closer, so the lamps and the staircase slide past behind her.` |
+
+- **有角色图，就不用先把人放进现场。** 角色图 = 一张脸的近照加全身前后，放第一张；第二张给那个地方没有人的照片。提示词写清楚：`@image1 is the character sheet … show one woman only, never the sheet or its grey background. @image2 is the empty place and its light.` 这样写要自己写整段 `prompt`，三段写好的在 [job-example-zh.json](../assets/job-example-zh.json)。
+- 头上面留一片空的：`her head stays at about 40 percent from the top`。大字才有地方放。
+- 穿黑色外套的人，胸前是最干净的一块，数字放那里最清楚。
+- **两句中间的停顿剪掉**，换一个大小接回去（`cam` 从 1.0 换 1.2），镜头再走，看起来是故意换景别。
+- 看脚。人走过水面、台阶的时候，模型会让他踩在水上。`cam` 跟着往前推，把脚推出画面就好，不用重跑：`"cam": {"z": [1.0, 1.1, 1.21, 1.27, 1.33], "at": [0.5, 0.04]}`。
+
 **听有没有念错。** 地名、英文、多音字最容易错。示范片里「泳池」就念歪了，改讲「游泳池」、再在提示词写 `Pronounce 游泳池 clearly as yóu yǒng chí`，重录 5 秒才对。用 `../video-craft/tools/audio/transcribe.py` 转成字，一个字一个字对。
 
 ## 配乐

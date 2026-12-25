@@ -30,6 +30,26 @@ def onsets(x):
     return e - e.mean()
 
 
+def hits(x):
+    """只看大鼓和小鼓打下去的那一刻，不看镲：镲常常打在半拍上，又很大声，会把人骗去半拍。回传 (第几秒, 打多重)。"""
+    n, h, both = 512, 64, 0.
+    F = np.abs(np.fft.rfft(np.lib.stride_tricks.sliding_window_view(x, n)[::h] * np.hanning(n), axis=1))
+    fr = np.fft.rfftfreq(n, 1 / R)
+    for a, b in ((35, 130), (200, 2500)):
+        e = np.sqrt((F[:, (fr >= a) & (fr < b)] ** 2).sum(1))
+        d = np.maximum(e[4:] - e[:-4], 0)
+        both = both + d / (np.percentile(d, 99) + 1e-9)
+    t = (np.arange(len(both)) + 2) * h / R + n / 2 / R
+    return t, np.minimum(both, 2.)
+
+
+def on_drum(t, e, b, p):
+    """照这个拍速、这个第一拍数下去，每一拍前后 0.045 秒里鼓打多重，减掉平常那么重。"""
+    ph = ((t - p) * b / 60 + .5) % 1 - .5
+    near = np.abs(ph) * 60 / b < .045
+    return float(e[near].mean() - e[~near].mean())
+
+
 def strength(x, bpms):
     """照这个拍速数下去，每一拍有多少东西刚好打在上面。写错拍速的歌，这个数字会掉到零附近。"""
     e = onsets(x)
@@ -69,8 +89,15 @@ def measure(x, bpm=None):
     score = lambda b, p: np.interp(np.arange(p, len(e), 60 / b * fr), idx, e).mean()
     tempi = np.arange(bpm * .95, bpm * 1.05, .1) if bpm else np.arange(84, 150, .1)       # 写了 bpm 也只是附近找：AI 出的歌不会刚好照你叫的拍子
     _, b, ph = max((score(b, p), b, p) for b in tempi for p in np.arange(0, 60 / b * fr, 2))
-    _, b, ph = max((score(q, p), q, p) for q in np.arange(b - .15, b + .16, .02) for p in np.arange(0, 60 / q * fr, 1))
-    t0, beat = ph / fr + N / 2 / R * .35, 60 / b                         # 一格分析窗有 46 毫秒宽，打下去那一刻在窗的后面一点
+    fine = lambda b: max((score(q, p), q, p) for q in np.arange(b - .15, b + .16, .02) for p in np.arange(0, 60 / q * fr, 1))
+    ways, (T, E) = [], hits(x)
+    for c in (b,) if bpm else [c for c in (b, b * 1.5, b / 1.5) if 84 <= c < 150]:                                # 三拍当两拍数，也会数得很顺：看哪一种每一拍都真的有鼓
+        _, c, ph = fine(c)
+        first = ph / fr + N / 2 / R * .35                                # 一格分析窗有 46 毫秒宽，打下去那一刻在窗的后面一点
+        a, z = on_drum(T, E, c, first), on_drum(T, E, c, first + 30 / c)
+        ways.append((max(a, z), c, (first + 30 / c) % (60 / c) if z > 1.15 * max(a, 0) + .01 else first))        # 数到半拍上去了：鼓在两格中间，就移过去
+    _, b, t0 = max(ways, key=lambda w: w[0] * (1 if w[1] == ways[0][1] else .87))
+    beat = 60 / b
     P = F ** 2
     env = {k: np.sqrt(P[:, i:j].sum(1)) for k, (i, j) in {"low": (1, 7), "mid": (24, 200), "all": (1, 400)}.items()}
     jump = {k: np.maximum(v[4:] - np.minimum(v[:-4], v[2:-2]), 0) for k, v in env.items()}
@@ -123,7 +150,8 @@ def cut_song(q, k0, beat, song, drop, length, at=None):
     N, tail, warn = round(drop / beat), length - drop, []
     if abs(drop - N * beat) > .03:
         warn.append(f"第 {drop:.2f} 秒不在拍子上，最近的是 {N * beat:.2f} 秒。先把前面的镜头改成整拍，再跑一次")
-    c = [(s, e, n) for s, e, n in turns(q) if e and n >= 3]
+    c = [(s, e, n) for s, e, n in turns(q) if e and n >= 2]
+    full = lambda i: float(np.minimum(q[i:i + 4, 1], 1).mean() + np.minimum(q[i:i + 4, 3] / (np.percentile(q[:, 3], 95) + 1e-9), 1).mean()) / 2 if i + 4 <= len(q) else 0.        # 打下来以后四拍有多满：1 = 全曲最满
     if at is not None:
         e = q[i_of(at), 0]
         c = [x for x in c if abs(x[1] - e) < beat / 2] or [(e, e, 0)]
@@ -135,10 +163,10 @@ def cut_song(q, k0, beat, song, drop, length, at=None):
     for s, e, m in c:                                                   # 每一次「打下来」试两种接法，挑最不勉强的
         i, B = i_of(e), m // 4
         src = 4 * max(1, B - 1)                                         # 不够长就把前面几小节再放一次。最后一小节多半在往上爬，不重复，不然像打了两次
-        short = .5 if song - e < tail else 0
+        weak = 4 * (1 - full(i)) + (1. if song - e < tail else 0)        # 打下来不够满的、后面歌不够长的，都往后排
         k = max(0, -(-(N - 4 * B) // src))
-        ways = [(1.3 * max(0, 1 - m / max(1, N)) + short, "直放")] if i >= N else []
-        ways += [(k * (.35 if B > 2 else .95) + short, "重复")] if B and k else []
+        ways = [(1.3 * max(0, 1 - m / max(1, N)) + weak, "直放")] if i >= N else []
+        ways += [(k * (.35 if B > 2 else .95) + weak, "重复")] if B and k else []
         best = min([best or (99, "", c[0], 0)] + [(w, how, (s, e, m), i) for w, how in ways], key=lambda x: x[0])
     how, (s, e, m) = best[1], best[2]
     i, segs = i_of(e), []
