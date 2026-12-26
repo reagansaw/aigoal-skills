@@ -2,6 +2,7 @@
 规矩：转场的「呼」最响那一刻在切点前面一点点，切到的时候刚好收完；字一出现同一格就响；讲话的段落音乐退下去、拿掉低音。写了 hype 的镜头鼓全开，有人讲话只退 7 分贝、低音鼓留着，观众才感觉得到卡点。
 大小声照耳朵听到的算：每一声先量它最响的那 0.1 秒，再调到「比人声小几分贝」（下面的 LEVEL）。参考片的转场只比人声小 0–5，跟着安静一下，所以很有力。
 音效先用你给的 sfx_dir（例如剪映的 lg-*.mp3），没写就用 video-craft 自带的，都没有才用这里合成的。"""
+import json
 import pathlib
 import subprocess
 
@@ -19,16 +20,16 @@ ROLES = {
     "land": ["lg-impact-light.", "lg-dong2.", "thud."], "punch": ["lg-stamp.", "lg-fist.", "punch."], "deep": ["lg-filmdong.", "lg-dong-film.", "suspense_hit."], "neon": ["lg-scan.", "lg-techshow.", "sweep_light."],
     "swish": ["lg-sou.", "lg-shua.", "swish."], "tap": ["lg-click.", "lg-gameclick.", "tap."], "air": ["lg-hu.", "lg-wind.", "whoosh_short."],
     # 照参考片量出来、自己合成的（档名用 suck.、zap.…… 开头，放进 sfx_dir 就会用你的）
-    "suck": ["suck."], "zap": ["zap."], "glow": ["glow."], "blip": ["blip."], "puff": ["puff."], "card": ["card."], "knock": ["knock."], "sweep": ["sweep."],
+    "suck": ["suck."], "zap": ["zap."], "glow": ["glow."], "blip": ["blip."], "puff": ["puff."], "card": ["card."], "knock": ["knock."], "sweep": ["sweep."], "swell": ["swell."],
 }
 ONSET = {"boom", "hit", "type", "pop", "tick", "ding", "flash", "build", "scan", "shine", "glitch", "land", "punch", "deep", "neon", "tap", "zap", "glow", "blip", "puff", "knock"}      # 一开始就响的；其他的是「呼」一声，对准最响那一刻
 VOICE = -9.6                                                                                              # 人声调到 −16 LUFS 以后，讲话响的那 0.1 秒大约在这里
 # 比人声小几分贝。转场、砸下来最大；字中间；一点点的嘟、嗒最小
-LEVEL = {"suck": -1, "boom": -2, "spin": -4, "whoosh": -5, "zoom": -5, "whoosh2": -6, "fly": -6, "card": -6, "hit": -7, "punch": -7, "deep": -7, "land": -8, "swipe": -8, "flash": -8, "puff": -8, "rise": -8, "slide": -10, "swish": -10, "build": -10, "glow": -11,
+LEVEL = {"suck": -1, "boom": -2, "spin": -4, "whoosh": -5, "zoom": -5, "whoosh2": -6, "fly": -6, "card": -6, "hit": -7, "punch": -7, "deep": -7, "land": -8, "swipe": -8, "flash": -8, "puff": -8, "rise": -8, "swell": -9, "slide": -10, "swish": -10, "build": -10, "glow": -11,
          "glitch": -12, "ding": -13, "scan": -14, "shine": -14, "air": -14, "sweep": -14, "zap": -14, "neon": -15, "knock": -15, "pop": -18, "blip": -19, "tap": -22, "type": -22, "tick": -25}
 EARLY = {"whoosh": .085, "whoosh2": .085, "spin": .085, "zoom": .085, "swipe": .06, "flash": .03}         # 转场：最响那一刻在切点前几秒
 BODY = {"whoosh", "whoosh2", "spin", "zoom", "fly", "swipe", "slide", "card"}                             # 「呼」底下要垫一层低音，不然很虚
-FREE = ("tick", "glitch", "rise", "air", "tap", "blip", "puff", "knock", "zap", "sweep", "shine")                                                          # 垫在旁边的，跟重的那一声一起响，不算太挤
+FREE = ("tick", "glitch", "rise", "air", "tap", "blip", "puff", "knock", "zap", "sweep", "shine", "swell")                                                          # 垫在旁边的，跟重的那一声一起响，不算太挤
 
 
 class Lost(SystemExit):
@@ -107,6 +108,15 @@ def made(role, i=0):
         f = (610, 680, 560, 740)[i % 4]
         x = np.sin(2 * np.pi * f * t) * np.exp(-t / .011) + .7 * np.sin(2 * np.pi * f * .5 * t) * np.exp(-t / .015) + .4 * band(len(t), 250, 1600, 13) * np.exp(-t / .005)
         x *= np.minimum(1, t / .0008)
+    elif role == "swell":                                         # 转场前那一口气：风从低扫到高（900 → 11000 赫兹），最后 0.4 秒低音涌上来，最响刚好在切的那一格
+        pk, d = 1.0, 1.10
+        t = T(d)
+        u = np.clip(t / pk, 0, 1)
+        c = 900 * (11000 / 900) ** u
+        cs = np.geomspace(900, 11000, 10)
+        x = sum(band(len(t), q * .80, q * 1.25, 40 + k) * np.exp(-.5 * (np.log(c / q) / .22) ** 2) for k, q in enumerate(cs)) * u ** 2.4
+        x += 1.5 * band(len(t), 42, 150, 51) * np.clip((t - pk + .42) / .42, 0, 1) ** 1.7
+        x *= np.where(t > pk, np.exp(-np.maximum(0, t - pk) / .022), 1.)
     elif role == "sweep":                                         # 数字一个一个跑出来：一条从高滑到低的风
         d = .42
         t = T(d)
@@ -187,9 +197,12 @@ class Bank:
     def __init__(s, folder):
         s.files = sorted(pathlib.Path(folder).expanduser().glob("*.*")) if folder else []
         s.turn, s.mem = {}, {}
+        q = pathlib.Path(folder).expanduser() / "roles.json" if folder else None      # 文件夹里有这张表，就照表挑：{"whoosh": ["档名", "档名"], …}
+        s.roles = json.loads(q.read_text(encoding="utf-8")) if q and q.exists() else {}
 
     def get(s, role):
         c = [f for k in ROLES[role] for f in s.files if f.name.startswith(k) and f.suffix.lower() in (".mp3", ".wav", ".m4a")]
+        c = [f for k in s.roles.get(role, []) for f in s.files if f.name == k] or c
         i = s.turn.get(role, 0)
         s.turn[role] = i + 1
         if not c:
@@ -263,7 +276,9 @@ def events(p):
                     ev.append((t + a, "puff", round(min(0., 7 * np.log10(max(size, .004) / .12)), 1)))
                     last = a
             ev += [(t + float(g[1]), "boom", -3) for g in s["furnish"].get("then", [])]
-        if hushed(s) and i + 1 < len(p["shots"]) and not s.get("mute"):   # 安静完，下一个画面一到就要有力
+        if i and s.get("swell"):                                  # 换大段落以前：一条往上扫的风 + 低音涌上来，落在切的那一刻。写数字就是大小声再加减几分贝
+            ev.append((t, "swell", 0 if s["swell"] is True else float(s["swell"])))
+        if hushed(s) and s["_n"] / p["fps"] >= .4 and i + 1 < len(p["shots"]) and not s.get("mute"):   # 安静完，下一个画面一到就要有力
             e = t + s["_n"] / p["fps"]
             if not any(abs(h["t"] - e) < .2 for h in p["_hits"]):
                 ev.append((e + .01, "land", 1))
@@ -436,6 +451,32 @@ def listen(p, said):
             print(f"△ 两句叠在一起 {a[1] - b[0]:.2f} 秒：「{a[2]}」还没讲完，「{b[2]}」就开始了（{b[0]:.2f} 秒）")
 
 
+def crack(x):
+    """响指、拍手那种又尖又短的一声，在第几秒响起来（没有就 None）：高音突然比前面 80 毫秒大十倍以上，30 毫秒后就剩不到三成。讲话的开头会一直响下去，不算。"""
+    k = int(.004 * R)
+    y = np.diff(x.mean(1) if x.ndim > 1 else x, prepend=0)
+    y = np.sqrt((y[:len(y) // k * k].reshape(-1, k) ** 2).mean(1))
+    before = np.array([y[max(0, i - 20):i].max() if i >= 5 else 9. for i in range(len(y))])
+    after = np.array([y[i + 8:i + 25].mean() if i + 12 < len(y) else 9. for i in range(len(y))])
+    good = np.flatnonzero((y > 10 * before) & (y > .012) & (after < .3 * y))
+    return float(good[np.argmax(y[good])]) * k / R if len(good) else None
+
+
+def snapped(p, i):
+    """人弹指不见（cut: vanish）：上一个镜头的素材里，手指弹开那一声在第几秒。旁白通常刚好收在弹指以前，真的响指会被一起剪掉。
+    给回 (素材, 素材第几秒响, 应该在片子第几秒响)；素材没有声音、没有弹指就是 None。"""
+    s, a = p["shots"][i], p["shots"][i - 1]
+    if not i or s.get("cut") != "vanish" or not a.get("src") or pathlib.Path(a["src"]).suffix.lower() not in (".mp4", ".mov", ".m4v"):
+        return None
+    end = a["map"][-1][1] if "map" in a else a.get("in", 0) + float(a.get("span", a["_n"] / p["fps"]))
+    head = max(0., end - .22)
+    try:
+        at = crack(read(p["_base"] / a["src"], head, .40))
+    except (Lost, OSError):                                      # 素材没有声音、档案不在
+        return None
+    return at and (a["src"], head + at, s["_t"] + max(-.04, min(.04, head + at - end)))
+
+
 def mix(p, out, music=True):
     from film import when
     S, base = p.get("sound", {}), p["_base"]
@@ -500,7 +541,7 @@ def mix(p, out, music=True):
             y *= (np.minimum(1, np.arange(len(y)) / k) * np.minimum(1, (len(y) - np.arange(len(y))) / k))[:, None]
             add("music", y, t)
         for s in p["shots"]:
-            if hushed(s) and s.get("hush") != "dead":
+            if hushed(s) and s.get("hush") != "dead" and s["_n"] / p["fps"] >= .4:      # 空镜太短，挂着的和弦响一下就断，听起来像慢半拍的一声闷响
                 a, b = int(s["_t"] * R), min(n, int((s["_t"] + s["_n"] / p["fps"]) * R))
                 y, k = hang(full[max(0, a - 5 * R):a], (b - a) / R), int(.02 * R)
                 env = np.linspace(-6, -12, len(y))                # 比讲话小 6 分贝开始，慢慢收到小 12
@@ -511,7 +552,9 @@ def mix(p, out, music=True):
         bus["music"][-f:] *= np.linspace(1, 0, f)[:, None]
         f = int(m.get("fade_in", 0) * R)
         bus["music"][:f] *= np.linspace(0, 1, f)[:, None]
-    own = pathlib.Path(__file__).resolve().parents[2] / "video-craft/remotion/public/sfx"          # 没写 sfx_dir 就用 video-craft 自带的
+    own = pathlib.Path(__file__).resolve().parents[2] / "video-craft/remotion/public/sfx"          # 没写 sfx_dir：自己有放 assets/sfx-private 就用那一包，没有就用 video-craft 自带的
+    mine = pathlib.Path(__file__).resolve().parents[1] / "assets/sfx-private"
+    own = mine if (mine / "roles.json").exists() else own
     bank, log = Bank(base / pathlib.Path(S["sfx_dir"]).expanduser() if S.get("sfx_dir") else own), []
     spoken = [(placed(p, v, x) + opens(x), placed(p, v, x) + closes(x)) for v, x in said]
     for t, role, db in (events(p) if S.get("auto", True) else []):
@@ -521,9 +564,16 @@ def mix(p, out, music=True):
         log.append((t, role, key.split("/")[-1]))
     for a, b in (swells(p) if S.get("auto", True) else []):
         add("sfx", rumble(b - a), a, -17 + S.get("sfx_db", 0))
+    for i, s in enumerate(p["shots"]):                           # 人弹指不见：把素材里真的那一声放回来，对准弹开那一格
+        got = snapped(p, i) if s.get("snap", True) else None
+        if got and not any(abs(when(p, e["at"]) - got[2]) < .05 for e in S.get("sfx", [])) and not any(v["src"] == got[0] and v.get("in", 0) <= got[1] and v.get("to", 1e9) > got[1] + .03 for v, _ in said):      # 旁白已经带着这一声就不要两次
+            x = read(base / got[0], max(0., got[1] - .008), .60)
+            x *= np.minimum(1, np.arange(len(x)) / (.004 * R))[:, None] * np.clip((len(x) / R - np.arange(len(x)) / R) / .30, 0, 1)[:, None]
+            add("sfx", x / (np.abs(x).max() + 1e-9), got[2] - min(got[1], .008), float(s.get("snap_db", -3)))
+            log.append((got[2], "响指", got[0].split("/")[-1]))
     for e in S.get("sfx", []):
         t = when(p, e["at"])
-        x, on, key = bank.load(str(base / e["src"]), "hit") if "src" in e else bank.get(e["role"])
+        x, on, key = bank.load(str(base / e["src"] if (base / e["src"]).exists() or not (mine / e["src"]).exists() else mine / e["src"]), "hit") if "src" in e else bank.get(e["role"])
         if "db" in e:                                             # 自己定死的：这一声最高到几分贝（照波形）。以前排好的片子重新出，大小才不会变
             x, db = x / (np.abs(x).max() + 1e-9), e["db"]
         else:                                                    # 不写就照 LEVEL，gain = 比它再大几分贝

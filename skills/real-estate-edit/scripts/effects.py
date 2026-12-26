@@ -140,8 +140,30 @@ def strip(im, other, way, side, a, b, shutter=.55):
     return np.rint(acc / n).astype(np.uint8)
 
 
+NEAR = .46                                                   # 往前冲、往后退：变小的那一张只退这么多，边上才不会露出一大圈
+
+
 def through(im, other, way, side, t, one, amps, at, shutter=.55):
-    """往前冲、往后退、打转真正的样子：一张画面装在另一张里面，镜头从里面穿过去。
+    """往前冲、往后退：旧画面越冲越糊，最糊那一格整张换掉，新画面从糊慢慢停稳。
+    以前新画面从旧画面中间一个洞长出来，要七八格才盖满：讲话的人脸会被撑开，字被拉成白线。参考片全部是整张换（2026-12-26 逐格量）。
+    打转、斜着甩（way 里有转、有左右）还是用两张套在一起，不然边上要拿镜像补，人会多一个头。
+    side = in：刀后第 t 秒，other 是旧画面，只有换的那一格用得到；side = out：离刀口还有 t 秒。"""
+    if any(way[1:]):
+        return nested(im, other, way, side, t, one, amps, at, shutter)
+    w = np.asarray(way, np.float64)
+    if side == "out":
+        r = lambda q: w * far("out", max(0., q), amps[0] * (1 if w[0] > 0 else NEAR))
+        return move(im, r(t), r(t - one), at[0], shutter, True)
+    r = lambda q: -w * far("in", q, amps[1] * (NEAR if w[0] > 0 else 1))
+    new = move(im, r(t), r(t + one), at[1], .75, True)
+    if t < .5 * one and other is not None:                                   # 换的那一格叠一点旧的，两边都最糊，眼睛看不到换
+        a = w * far("out", 0., amps[0] * (1 if w[0] > 0 else NEAR))
+        new = cv.addWeighted(new, .62, move(other, a, a * 1.35, at[0], .9, True), .38, 0)
+    return new
+
+
+def nested(im, other, way, side, t, one, amps, at, shutter=.55):
+    """打转、斜着甩真正的样子：一张画面装在另一张里面，镜头从里面穿过去。
     以前新画面只能从 0.8 倍开始（再小就露边），刀后那几格其实没有动，只有糊，看起来像撞墙。
     side = in：刀后第 t 秒，other 是旧画面；side = out：离刀口还有 t 秒，other 是新画面（可以是 None：还用不到）。"""
     H, W = im.shape[:2]
@@ -290,6 +312,15 @@ def snap(t, keys, sec=.26):
         p = p * p * p * (p * (6 * p - 15) + 10)
         z = math.exp(math.log(z) * (1 - p) + math.log(b) * p)
     return z
+
+
+def surge(t, keys):
+    """开头那一下「震」：不是抖，是镜头一口气推近（或退回）。两头慢、中间最快，每一格的快慢照参考片量的。keys = [[最快那一刻在第几秒, 推近几成（负数 = 退回来）], …]。"""
+    z = 0.
+    for a, k, *w in keys:
+        w = float(w[0]) if w else .115
+        z += math.log(1 + k) * (.5 * math.exp((t - a) / w) if t < a else 1 - .5 * math.exp((a - t) / w))
+    return math.exp(z)
 
 
 def frame_in(im, k, back=None, radius=.026):

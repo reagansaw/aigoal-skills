@@ -101,7 +101,7 @@ class Word:
     it = 斜体：那款字有真的斜体就用真的，没有就推斜 11 度。hollow = 空心，写线有多粗（字号的几分之几，0.02 左右）；写负数就是实心、胖一圈（刚好盖满同样粗的空心字，中间不会有一条缝）。
     part = (从, 到)：只留这个词左右哪一截（0–1），用来做一半实心、一半空心。"""
 
-    def __init__(self, text, font="round", wght=900, it=False, track=0., width=None, cap=None, px=None, zh=.92, tab=False, hollow=0., part=None):
+    def __init__(self, text, font="round", wght=900, it=False, track=0., width=None, cap=None, px=None, zh=.92, tab=False, hollow=0., part=None, room=0.):
         if it is True and font + "_it" in FACES and not any(map(is_cjk, text)):
             font, it = font + "_it", 0
         self.text, self.slant = text, math.tan(math.radians(11)) if it is True else math.tan(math.radians(it or 0))
@@ -111,7 +111,7 @@ class Word:
             px = 200 * (width / w if width else cap / c)
         px = max(8, round(px))
         g, w, asc, desc, c = self._shape(text, font, wght, px, track, zh, tab, hollow)
-        self.pad = p = max(4, round(px * .10))
+        self.pad = p = max(4, round(px * (.10 + room)))          # room：四边多留几个字号，字母自己滑进来才不会被切掉
         self.px, self.cap, self.base = px, c, p + asc
         self.w, self.h = math.ceil(w) + 2 * p, asc + desc + 2 * p
         if part:                                                 # 只留左右哪一截：切口是直的一刀
@@ -151,7 +151,9 @@ class Word:
         return out, max(1, x - track * px), asc, desc, cap
 
     def alpha(self, state):
-        """state：每个字母一组 (透明度, 横移em, 直移em, 大小)。"""
+        """state：每个字母一组 (透明度, 横移em, 直移em, 大小)。给好几组就平均起来，变成会糊的动作。"""
+        if state and isinstance(state[0], list):
+            return np.mean([self.alpha(s) for s in state], 0)
         a = np.zeros((self.h, self.w), np.float32)
         for (m, x, y), (op, dx, dy, sc) in zip(self.glyphs, state):
             if op <= .004 or sc <= .02:
@@ -403,6 +405,35 @@ def letters(t, n, how="drop", gap=.045, dur=.16):
                   "pop": (clamp(p * 3), 0, 0, .45 + .55 * back(p)), "type": (1. if p > 0 else 0., 0, 0, 1),
                   "ghosts": (0. if p <= 0 else .40 if t - i * gap < .058 else 1., 0, -.10 * (1 - q), 1 + .12 * (1 - q))}[how])          # 一个字一个字来：先半透明一格多，再变实
     return o
+
+
+# 丝滑：横、直（从哪一边来）、多远（字号的几倍）、多快站稳（秒）、头一个字母和最后一个差几秒
+GLIDE = {"glide": (0, 1, .66, .070, .07), "sink": (0, -1, .66, .070, .07), "slip": (-1, 0, 2.3, .038, .02)}
+
+
+def glide(n, q, r, how=None, bye=None, spread=None, late=None):
+    """照参考片逐格量的：一出现就在动，每一格走剩下的四成，0.25 秒慢慢停，没有回弹；字母左到右差一两格。走的时候接着往同一边加速，3 格不见，右边的字母先走。
+    q = 出来几秒，r = 还有几秒走。glide 从下面滑上来，sink 从上面滑下来，slip 从左边横着滑进来。spread = 字母左到右一共差几秒（一个字母一个字母念的，像 C-T-C，就写长一点）。late = 每个字母自己晚几秒（一个词一个词跟着讲，看 said）。"""
+    a, b, o = GLIDE.get(how), GLIDE.get(bye), []
+    for i in range(n):
+        u, op, dx, dy = i / max(1, n - 1), 1., 0., 0.
+        if a:
+            e = q - (late[i] if late else (a[4] if spread is None else spread) * u)
+            p, v = a[2] * math.exp(-max(0., e) / a[3]), clamp((e + .03) / (.07 if a[0] else .10))
+            op, dx, dy = v * v * (3 - 2 * v), a[0] * p, a[1] * p
+        if b:
+            p = clamp(1 - (r - .045 * u) / .13)
+            op, dx, dy = op * (1 - p ** 1.6), dx - b[0] * 1.3 * p ** 2.2, dy - b[1] * .55 * p ** 2.2
+        o.append((op, dx, dy, 1.))
+    return o
+
+
+def said(text, says, step=.07):
+    """says = 每个词几秒后才讲到：同一个词的字母一起来（左到右差 step 秒），下一个词等讲到才来。"""
+    out = []
+    for k, x in enumerate(text.split()):
+        out += [says[min(k, len(says) - 1)] + step * i / max(1, len(x) - 1) for i in range(len(x))]
+    return out
 
 
 def count(p, a, b, fmt="{:,}"):

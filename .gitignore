@@ -2,3 +2,6 @@
 __pycache__/
 *.pyc
 .env
+
+# 买来的音效，授权不准公开
+sfx-private/

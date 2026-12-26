@@ -53,6 +53,9 @@ STYLES = {
             "ratio": 2.1, "w": .76, "cap": .092, "gap": .06, "align": "stagger", "y": .30, "in": "ghosts", "in_small": "ghosts", "zoom": 1.06, "step": .12, "kick": .34, "bob": 0, "out": "cut", "halo": .12, "shadow": .34,
             "fill": "ink", "tint": "#ff5a26", "sfx": ("hit", None, "blip")},
 }
+STYLES["silk"] = {"name": "丝滑", "small": {"font": "sans", "wght": 270, "it": True, "spacing": -.055}, "bold": {"wght": 760}, "key": {"font": "sans", "wght": 760, "it": True, "spacing": -.062}, "tiny": {"font": "sans", "wght": 400, "it": True, "spacing": -.03},
+                  "ratio": 1.22, "w": .80, "cap": .070, "gap": -.30, "align": "stagger", "y": .24, "in": "glide", "in_small": "glide", "zoom": 1., "step": .22, "kick": .40, "bob": 0, "out": "glide", "halo": .16, "shadow": .24,
+                  "fill": "tint", "tint": "#ffffff", "sfx": (None, None, None)}          # 照 IG 上那种走着讲的房产片：细斜体一行、粗斜体一行，叠三成；滑进来、滑走；字自己没有音效
 NAMES = {v["name"]: k for k, v in STYLES.items()}
 # 中文没有斜体、没有大小写，方块字也不可以收太紧：每一款另外写
 ZH = {"air": {"small": {"wght": 900, "spacing": 0.}, "key": {"wght": 100, "spacing": .03}, "tiny": {"it": False}, "gap": .30, "ratio": 2.1},
@@ -65,11 +68,12 @@ ZH = {"air": {"small": {"wght": 900, "spacing": 0.}, "key": {"wght": 100, "spaci
       "outline": {"small": {"wght": 900, "it": False, "spacing": 0.}, "key": {"wght": 900, "it": False, "spacing": .02}, "gap": .10},
       "talk": {"small": {"wght": 900, "spacing": -.01}, "key": {"wght": 900, "spacing": -.01}, "gap": .28},
       "glow": {"small": {"wght": 900, "spacing": 0.}, "key": {"wght": 900, "spacing": 0.}, "gap": .30},
+      "silk": {"small": {"wght": 300, "it": False, "spacing": 0.}, "key": {"wght": 900, "it": False, "spacing": -.01}, "gap": .16, "ratio": 1.5},
       "mix": {"small": {"wght": 900, "spacing": 0.}, "key": {"wght": 900, "spacing": -.01, "hollow": -.010}, "gap": .10, "ratio": 2.1}}
 SPOT = {"sky": (.5, .285), "top": (.5, .19), "mid": (.5, .46), "chest": (.5, .555), "low": (.5, .585), "left": (.09, .30), "right": (.91, .30), "left_low": (.09, .62), "right_low": (.86, .62)}
 LOW = .64                                                                      # 大字的底不可以低过这里：再下去就是文案和账号名
-LEAD = {"land": .08, "up": .10, "mask": .24, "rush": .10, "fade": .08, "neon": .06, "slam": .09, "cut": 0., "pop": .06, "ignite": .08, "flicker": .0, "focus": .10, "ghost": 0., "tumble": .42, "fall": .12, "ghosts": .03}          # 动作开始以后多久，眼睛才觉得「到了」
-KEEP = ("out", "hide", "follow", "stick", "track", "region", "ref", "rot", "pin", "stem", "op", "glow", "sheen", "note", "_off", "streak", "blow", "flare", "hold")
+LEAD = {"land": .08, "up": .10, "mask": .24, "rush": .10, "fade": .08, "neon": .06, "slam": .09, "cut": 0., "pop": .06, "ignite": .08, "flicker": .0, "focus": .10, "ghost": 0., "tumble": .42, "fall": .12, "ghosts": .03, "glide": .07, "sink": .07, "slip": .05}          # 动作开始以后多久，眼睛才觉得「到了」
+KEEP = ("out", "hide", "follow", "stick", "track", "region", "ref", "rot", "pin", "stem", "op", "glow", "sheen", "note", "_off", "streak", "blow", "flare", "hold", "early", "spread", "says")
 
 
 def pick(name):
@@ -94,7 +98,7 @@ def look(it, zh):
     if it.get("_busy", 0) > .30:
         s["halo"] = min(.42, s["halo"] * 1.8)
         if s["small"].get("wght", 900) < 500:
-            s["small"] = {**s["small"], "wght": 440 if k == "invert" and not zh else 560}       # 细反就是要细，只加一点点
+            s["small"] = {**s["small"], "wght": 440 if k == "invert" and not zh else 380 if k == "silk" and not zh else 560}       # 细反就是要细，只加一点点
     if it.get("place") == "head":                                              # 字在头后面：要够宽，两边才读得到
         s["w"], s["cap"] = max(s["w"], it.get("w", .82)), max(s["cap"], it.get("cap", .10))
     s["tint"] = it.get("tint") or s.get("tint", "#ffffff")
@@ -232,7 +236,7 @@ def _lay(it, W, H):
             if s.get("grow") and i < ki:                                       # 越靠近重点越大
                 c *= s["grow"] ** (seen - nb + 1)
             seen += i < ki
-            c = c if s.get("same") else min(.036 * H, max(.0175 * H, c))
+            c = c if s.get("same") else min((.050 if style == "silk" else .036) * H, max(.0175 * H, c))
             if it.get("place") == "split" and i < ki:                          # 一行在头后面、一行在胸前：两行差不多大，头后面那行要够宽
                 c = min(kw.cap * 1.15, 200 * .84 * W / row(r, cap=200).ink_w)
         w = row(r, cap=c * float(r.get("size", 1.)))
@@ -267,6 +271,8 @@ def _lay(it, W, H):
         xs.append(x + float(r.get("dx", 0)) * W)
     # 3 上下叠多紧
     g = [s["gap"] * min(min(ws[i].cap, ws[i + 1].cap), kw.cap / max(1., s["ratio"])) if "tiny" not in (rs[i]["role"], rs[i + 1]["role"]) else .85 * min(ws[i].cap, ws[i + 1].cap) for i in range(len(ws) - 1)]
+    if style == "silk":                                                        # 细的叠在粗的上面才好看；粗的在上、细的在下，叠了会读不到，留一点空
+        g = [.24 * ws[i + 1].cap if rs[i]["role"] == "key" and v < 0 else v for i, v in enumerate(g)]
     g = [v + sum(.75 * ws[j].cap for j in (i, i + 1) if rs[j].get("pill")) for i, v in enumerate(g)]                    # 胶囊框要多留一点
     ys = _stack(ws, xs, g)
     if "ys" in it:                                                             # 每一行自己多高（一行在头后面、一行在胸前）
@@ -315,7 +321,7 @@ def hero(it, W, H):
         for n, (dx, p, q) in enumerate(w.parts):
             thin = f == "neg" and one and not q.get("hot")                     # 一行里只有一个词反相，其他照旧白色
             yield {**({"t": p.text} if "count" not in r else {}), "font": q["font"], "wght": q["wght"], "it": q.get("it", False), "spacing": q.get("spacing", 0.), "hollow": q.get("hollow", 0.), "cap": p.cap / H,
-                   "x": (x + ox + dx + p.ink_w / 2) / W, "y": (y + oy - p.cap / 2) / H, "at": a, "in": how, "out": it.get("out", s["out"]), "zoom": s["zoom"] if key else 1 + (s["zoom"] - 1) * .5, "bob": s["bob"] * (1 if key else .6) * it.get("shake", 1.),
+                   "x": (x + ox + dx + p.ink_w / 2) / W, "y": (y + oy - p.cap / 2) / H, "at": a, "in": how, "out": it.get("out", "cut" if s["out"] == "glide" and "to" not in it else s["out"]), "zoom": s["zoom"] if key else 1 + (s["zoom"] - 1) * .5, "bob": s["bob"] * (1 if key else .6) * it.get("shake", 1.),
                    "fill": s["tint"] if q.get("dye") and "fill" not in r else (s["tint"] if q.get("hot") or not one else ink) if f == "tint" else ink if thin else f, "shadow": 0 if dark else s["shadow"], "halo": s["halo"] * (1 if key else .7) * (-1 if dark else 1), "push": it.get("push", .012),
                    "land": lands[i] if lands[i] > 0 else a, "kick": s["kick"] * it.get("shake", 1.) if key and not n else 0., "role": r["role"], "style": style,
                    **({"fill": "neg", "halo": 0, "shadow": .16} if it.get("_neg") and i >= it["_neg"] - 1 and "fill" not in r and not shine else {}),
@@ -394,15 +400,16 @@ def talk(it, W, H):
     """讲到哪个词，画面中间就换成哪个词。words = [[第几秒, "词"], …]；一次一两个词，位置、大小永远一样。写 *词* 的上色、大一号；**这样** 只变粗。"""
     zh = any(is_cjk(c) for _, x in it["words"] for c in x)
     style, s = look({**it, "style": it.get("style", "talk")}, zh)
+    silk = style == "silk"                                                     # 丝滑：细斜体，从左边横着滑进来，往右边滑走
     old = style == "cinema"                                                    # 老电影的字幕：黄色细斜体
     cap, ws = it.get("cap", .0145 if old else .0185 if not zh else .0205), it["words"]
-    base = {"font": "play", "wght": 420, "it": not zh, "spacing": 0.} if old else {"font": "sans", "wght": it.get("wght", 480), "spacing": -.045 if not zh else 0.}
+    base = {"font": "play", "wght": 420, "it": not zh, "spacing": 0.} if old else {"font": "sans", "wght": it.get("wght", 400 if silk else 480), "it": silk and not zh, "spacing": -.045 if not zh else 0.}
     for i, (a, x) in enumerate(ws):
         key = bool(re.fullmatch(r"\*[^*].*[^*]\*", x))
         end = ws[i + 1][0] if i + 1 < len(ws) else it.get("to")
         row = Row({"t": x[1:-1] if key else x}, {**base, **({"wght": 800} if key else {})}, {"wght": 850}, cap=cap * (1.35 if key else 1.) * H)
         for dx, p, q in row.parts:
-            yield {**q, "t": p.text, "cap": p.cap / H, "x": it.get("x", .5) + (dx + p.ink_w / 2 - row.ink_w / 2) / W, "y": it.get("y", .52), "at": a + it.get("at", 0), "in": "cut", "out": "cut", "push": 0, "shadow": .32, "halo": .20,
+            yield {**q, "t": p.text, "cap": p.cap / H, "x": it.get("x", .5) + (dx + p.ink_w / 2 - row.ink_w / 2) / W, "y": it.get("y", .52), "at": max(0., a + it.get("at", 0) - (LEAD["slip"] if silk else 0)), "in": it.get("in", "slip" if silk else "cut"), "out": it.get("out", "slip" if silk else "cut"), "push": 0, "shadow": .32, "halo": .20,
                    "fill": it.get("fill", "#f6ec6a") if old else s["tint"] if key else it.get("ink", "#ffffff"), "role": "talk", "style": style, **({"to": end + it.get("at", 0) * (i + 1 < len(ws))} if end is not None else {}), **({"behind": True} if it.get("behind") else {}), **({"_off": it["_off"]} if "_off" in it else {})}
 
 
@@ -608,6 +615,7 @@ def ready(p):
                 q.setdefault("stick", True)                                    # 拼字：字站在房间里，镜头走，字跟着变大
             if q.get("place") == "head":
                 q.setdefault("behind", True)                                   # 放头后面，就要抠人
+            q.setdefault("shake", 1. if "kick" in p else 0.)                   # 字出来，画面和字都不震。要震的那一组自己写 shake；整支都要震，最外层写 kick（旧片这样写就跟以前一样）
             if "on" in q:                                                      # 重点刚好踩在这一拍上
                 q["at"] = q.pop("on") * beat
             if "ons" in q:
@@ -623,11 +631,16 @@ def landed(p):
 
 
 def kicks(p):
-    """每一组大字落地那一下，画面要抖多少：[{"t": 全片第几秒, "power": 多重}]。旁边已经有 hit 就不再抖。"""
-    out = [{"t": t, "power": w["kick"]} for t, w in landed(p) if w.get("kick")]
-    out += [{"t": s["_t"] + float(q.get("at", 0)) + LEAD.get(q.get("in"), .06), "power": float(q["kick"])} for s in p["shots"] for q in s.get("text", []) if q.get("kick") and q.get("type") not in LAYOUT and "_off" not in q]
+    """画面要上下荡的那几下：[{"t": 全片第几秒, "power": 多重}]。预设一下都没有：参考片一支 65–89 秒只震 1–4 次，也不跟着字震。
+    要震写在最外层 "shakes": [["镜头 id", 第几秒, 多重], …]，或者那一组字写 shake。旁边已经有 hit 就不再抖。"""
     k = float(p.get("kick", 1.))
-    return [{"t": round(x["t"], 4), "power": round(x["power"] * k, 4)} for x in out if k and not any(abs(h["t"] - x["t"]) < .3 for h in p["_hits"])]
+    out = [(t, w["kick"] * k) for t, w in landed(p) if w.get("kick")]
+    out += [(s["_t"] + float(q.get("at", 0)) + LEAD.get(q.get("in"), .06), float(q["kick"]) * k) for s in p["shots"] for q in s.get("text", []) if q.get("kick") and q.get("type") not in LAYOUT and "_off" not in q]
+    for name, sec, *power in p.get("shakes", []):
+        if name not in p["_ids"]:
+            raise SystemExit(f"shakes 里的镜头「{name}」找不到。照镜头的 id 写，例如 [\"名字\", 0.5, 0.35]")
+        out.append((p["_ids"][name]["_t"] + float(sec), float(power[0]) if power else .35))
+    return [{"t": round(t, 4), "power": round(x, 4)} for t, x in out if x and not any(abs(h["t"] - t) < .3 for h in p["_hits"])]
 
 
 def bounce(q):

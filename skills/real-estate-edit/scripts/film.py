@@ -626,10 +626,14 @@ def life(it, t, end):
     a, b = float(it.get("at", 0)), float(it.get("to", end))
     if t < a - 1e-6 or t >= b - 1e-6:
         return None
-    q, r = t - a, b - t
+    q, r = t - a + float(it.get("early", 0)), b - t           # early：第一格就要看到字，当它早几格已经开始
     how, bye = it.get("in", "pop"), it.get("out", "cut" if b >= end - 1e-6 else "fade")
-    o = dict(op=1., sc=1., dx=0., dy=0., q=q, letters=None, wipe=None, slide=0., lift=None, bob=0., rot=0., soft=0., tip=0., lit=0., burst=0.)
-    if how == "pop":
+    o = dict(op=1., sc=1., dx=0., dy=0., q=q, letters=None, wipe=None, slide=0., lift=None, bob=0., rot=0., soft=0., tip=0., lit=0., burst=0., glide=None, calm=1.)
+    if how in pt.GLIDE or bye in pt.GLIDE:                # 丝滑：一个一个字母滑，在 put 里面画
+        o.update(glide=(r, how, bye), calm=smooth(q / .16) * (clamp(r / .12) if bye in pt.GLIDE else 1.))
+    if how in pt.GLIDE:
+        pass
+    elif how == "pop":
         o.update(op=clamp(q / .06 + .35), sc=.62 + .38 * back(q / .17))
     elif how == "grow":
         o.update(op=clamp(q / .05 + .5), sc=.55 + .45 * out3(q / .14))
@@ -728,8 +732,8 @@ def fill_of(it, frame=None, dflt="#ffffff"):
 
 
 @functools.lru_cache(maxsize=512)
-def _word(t, font, wght, it, track, width, cap, px, zh, tab, hollow=0., part=None):
-    return Word(t, font, wght, it, track, width, cap, px, zh, tab, hollow, part)
+def _word(t, font, wght, it, track, width, cap, px, zh, tab, hollow=0., part=None, room=0.):
+    return Word(t, font, wght, it, track, width, cap, px, zh, tab, hollow, part, room)
 
 
 def word_of(it, W, H):
@@ -740,7 +744,8 @@ def word_of(it, W, H):
         k["cap"] = it["cap"] * H
     else:
         k["cap"] = .05 * H
-    return _word(it["t"], it.get("font", "round"), it.get("wght", 900), it.get("it", False), it.get("spacing", 0.), k.get("width"), k.get("cap"), None, it.get("zh", .92), it.get("tab", False), it.get("hollow", 0.), tuple(it["part"]) if it.get("part") else None)
+    return _word(it["t"], it.get("font", "round"), it.get("wght", 900), it.get("it", False), it.get("spacing", 0.), k.get("width"), k.get("cap"), None, it.get("zh", .92), it.get("tab", False), it.get("hollow", 0.), tuple(it["part"]) if it.get("part") else None,
+                 max([{"slip": 2.4}.get(k, .75) for k in (it.get("in"), it.get("out")) if k in pt.GLIDE], default=0.))
 
 
 def put(frame, it, t, end, M, W, H, person=None, keep=None, fps=25, moves=None, quiet=None):
@@ -763,11 +768,17 @@ def put(frame, it, t, end, M, W, H, person=None, keep=None, fps=25, moves=None, 
         box[y0:y1, x0:x1] = keep[y0:y1, x0:x1]
         keep = box
     st = pt.spoken(L["q"], it["when"]) if "when" in it else pt.letters(L["q"], len(w.glyphs), L["letters"], it.get("gap", .045), it.get("dur", .16)) if L["letters"] else None
+    if L["glide"] and (L["q"] < .6 + max(float(it.get("spread", 0)), *it.get("says", [0.])) or L["glide"][0] < .2):
+        r, how, bye = L["glide"]
+        late = pt.said(it["t"], it["says"]) if it.get("says") else None
+        late = late if late and len(late) == len(w.glyphs) else None
+        c = 18 if "slip" in (how, bye) else 9             # 一格里面走过的地方平均起来，就是糊
+        st = [pt.glide(len(w.glyphs), L["q"] + .6 * k / c / fps, r - .6 * k / c / fps, how, bye, it.get("spread"), late) for k in range(c)]
     bob = L["bob"] * H
     Ms = M(w, L["sc"], L["dx"] * w.px, L["dy"] * w.px + bob, L["slide"])
     if quiet is not None:
         q = moves[0] @ Ms if moves else Ms
-        quiet.append((w, q, it["halo"] * min(1., L["op"]) * it.get("op", 1.) * (L["lift"] if L["lift"] is not None else 1.)))
+        quiet.append((w, q, it["halo"] * min(1., L["op"]) * L["calm"] * it.get("op", 1.) * (L["lift"] if L["lift"] is not None else 1.)))
         return
     if L["slide"] > .02 or L["slide"] < -.02:
         P = life(it, max(float(it.get("at", 0)), t - 1 / fps), end)
@@ -1342,6 +1353,8 @@ class Shot:
         z *= math.exp(s.drift * t / fx.K)
         if s.d.get("punch"):
             z *= fx.snap(t, s.d["punch"])
+        if s.d.get("surge"):
+            z *= fx.surge(t, s.d["surge"])
         if s.d.get("bump"):
             z *= math.exp(sum(fx.beat_bump(t - b) for b in s.d["_bump"]) / fx.K)
         more = s._slide(j) if s.still else None
@@ -1510,6 +1523,7 @@ class Shot:
         if "_H" in q:                                                # 素材走到小数格，面也算到小数格
             h, i = q["_H"], min(int(idx), len(q["_H"]) - 1)
             G = h[i] + (h[min(i + 1, len(h) - 1)] - h[i]) * (idx - int(idx))
+        s._go = fx.surge(t, s.d["surge"]) ** .55 if s.d.get("surge") else 1.        # 镜头一口气推近，字也跟着近一点（走一半多），才像站在画面里
         off = q.get("_off", 0)                                      # 从前一个镜头带过来的字：时间接着算
         moves = None if q.get("type") in ("plane", "route") else s.carried(q, t)
         src, t = s.rd.start + idx / s.rd.fps if s.rd.kind == "vid" else t, t + off
@@ -1566,7 +1580,10 @@ class Shot:
             a = np.array([[[q.get("x", .5) * s.W, q.get("y", .5) * s.H]]], np.float64)
             b = cv.perspectiveTransform(a, G)[0, 0]
             ox, oy = ox + b[0] - a[0, 0, 0], oy + b[1] - a[0, 0, 1]
-        return lambda o, sc, dx, dy, sl: place(o, q.get("x", .5) * s.W + ox + dx + sl * s.W, q.get("y", .5) * s.H + oy + dy, anchor=q.get("anchor", "c"), scale=sc, rot=q.get("rot", 0))
+        k = getattr(s, "_go", 1.)
+        cx, cy = (s.d.get("cam") or {}).get("at", [.5, .5]) if k != 1. else (0., 0.)
+        X, Y = cx + (q.get("x", .5) - cx) * k, cy + (q.get("y", .5) - cy) * k
+        return lambda o, sc, dx, dy, sl: place(o, X * s.W + ox + dx + sl * s.W, Y * s.H + oy + dy, anchor=q.get("anchor", "c"), scale=sc * k, rot=q.get("rot", 0))
 
     def beside(s, step):
         """隔壁镜头挨着刀口的那一格（带字）：甩镜的时候两张并排。"""
@@ -1649,6 +1666,7 @@ class Shot:
             y = round(s.H * (1 - b) / 2)
             if y > 0:
                 im[:y] = im[s.H - y:] = pt.hexbgr(s.d.get("band_color", "#000000")).astype(np.uint8)
+        s._go = 1.                                                   # 盖在最上面的字幕不跟镜头推近
         for q in s.p.get("_over", []):
             if q["_a"] <= g < q["_b"]:
                 quiet = []

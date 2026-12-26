@@ -3,6 +3,7 @@
   python3 check_film.py plan.json 片.mp4 --facts 事实.md --sheet 检查图.jpg
 查什么：字有没有出画、压到脸、叠到标注、被挡太多、跟底下太像读不到、停得太短；大字会不会太多太满、字款有没有混用、有没有配音效；
         位置卡有没有盖到脸、撞到点赞那排、名字太小；光字亮的颜色会不会太多；人闪走用的空镜对不对得准；装修有没有装完；
+        画面震太多次、人还没讲完就冲走、响指没有跟上手指；
         画面上和口播里每个数字在事实档案里找不找得到；
         哪些镜头有「效果示意」标注、哪些没有；镜头有没有踩在拍子上；头尾有没有黑格；画幅、长度、响度。
 ✗ 一定要修；△ 自己看一眼再决定。错别字机器看不出来，最后会把所有的字列出来给你念一遍。"""
@@ -319,6 +320,22 @@ def run(cmd):
     return r.stdout + r.stderr
 
 
+def slowmo(p):
+    """慢动作（播放速度不到原来的 0.7 倍）连着超过一秒的地方：(镜头, 从第几秒, 多久)。看的人会觉得卡住了。"""
+    out, t0 = [], 0.
+    for i, s in enumerate(p["shots"]):
+        run, at = 0., 0.
+        for (a, x), (b, y) in zip(s.get("map") or [], (s.get("map") or [])[1:]):
+            if b > a and (y - x) / (b - a) < .7:
+                at, run = (at if run else a), run + b - a
+                if run > 1.001 and (not out or out[-1][:2] != (s.get("id", i), round(t0 + at, 2))): out.append((s.get("id", i), round(t0 + at, 2), run))
+                elif run > 1.001: out[-1] = (*out[-1][:2], run)
+            else:
+                run = 0.
+        t0 += s.get("sec", 0) or s.get("_n", 0) / p["fps"]
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("plan")
@@ -447,6 +464,31 @@ def main():
             end = max((x[0] for x in got), default=0.)
             say("△" if len(got) < 3 or end > s["_n"] / p["fps"] - .15 else "✓", f"「{name}」装修：{len(got)} 件家具，{end:.2f} 秒装完" + ("。镜头太短，还没装完就切走了：sec 加长" if end > s["_n"] / p["fps"] - .15 else "。太少件，看不出在装修：加一张分件图（parts）" if len(got) < 3 else ""))
 
+    # 4.6 震几下、话有没有讲完才走、响指有没有跟上
+    shook = sorted([(k["t"], k["power"]) for k in p["_kicks"] if k["power"] >= .12] + [(h["t"], h.get("power", 1.)) for h in p["_hits"]])
+    shook = [x for i, x in enumerate(shook) if not i or x[0] - shook[i - 1][0] > .5]
+    shook = [x for x in shook if x[0] >= 12]                                   # 开头十来秒是要抓人的，震几下没关系
+    most = max(3, round(p["_total"] / p["fps"] / 30))
+    say("△" if len(shook) > most else "✓", f"开头 12 秒以后，画面震 {len(shook)} 下" + (f"（{'、'.join(f'{t:.1f}s' for t, _ in shook[:12])}）。太多，看了会头晕：参考片 65–89 秒只有 1–4 下。只留最重的两三个证据" if len(shook) > most else "（参考片 65–89 秒 1–4 下）"))
+    lag = slowmo(p)
+    say("✗" if lag else "✓", "慢动作超过 1 秒：" + "、".join(f"「{n}」{t:.1f}s 起 {d:.2f} 秒" for n, t, d in lag) + "。看起来像卡住：讲完先照原速走，慢的那一下缩到 1 秒以内，或者整个镜头剪短" if lag else "没有慢动作超过 1 秒")
+    import film_sound as fs
+    ends = []
+    for v in p.get("sound", {}).get("voice", []):
+        x = fs.read(p["_base"] / v["src"], v.get("in", 0), v["to"] - v.get("in", 0) if "to" in v else None, af=v.get("af"))
+        ends.append(fs.placed(p, v, x) + fs.closes(x))
+    rush = [f"{s.get('id', '')} {s['_t']:.1f}s（只留 {s['_t'] - e:.2f} 秒）" for q, s in zip(p["shots"], p["shots"][1:]) if q["_lips"] and film.is_go(s.get("cut", "cut")) for e in [max((e for e in ends if e <= s["_t"] + .25), default=-9)] if s["_t"] - e < .20]
+    if any(s["_lips"] for s in p["shots"]):                                    # 只看人对着镜头讲的；旁白盖过接点是正常的
+        say("△" if rush else "✓", "人讲完才走：" + ("、".join(rush) + "。最后一个字还没落地，画面就开始冲。镜头加长，讲完再站 0.3–0.5 秒" if rush else "对着镜头讲的，每一句都讲完了才冲去下一个画面"))
+    for i, s in enumerate(p["shots"]):
+        want = fs.snapped(p, i) if s.get("snap", True) else None
+        if want:
+            head = max(0., want[2] - .30)
+            got = fs.crack(fs.read(a.film, head, .75))
+            late = None if got is None else head + got - want[2]
+            ok = late is not None and abs(late) <= .06
+            say("✓" if ok else "✗", f"「{s.get('id', '')}」弹指 {want[2]:.2f}s：" + ("响指跟手指同一刻" if ok else "听不到响指。素材里有真的一声，用新版 film.py 重出就会放回来" if late is None else f"响指{'慢' if late > 0 else '快'}了 {abs(late):.2f} 秒"))
+
     # 5 大字整体：留白、一款字、有声音
     T, total = sorted(titles(p), key=lambda x: x[0]), p["_total"] / p["fps"]
     if T:
@@ -476,7 +518,10 @@ def main():
             ev = [e[0] for e in events(p)] + [film.when(p, e["at"]) for e in p.get("sound", {}).get("sfx", [])]
             hit = lambda x, ws: x + next((w["land"] - min(v.get("at", 0) for g in ws for v in g.get("words", [g])) for g in ws for w in g.get("words", [g]) if w.get("role") == "key"), 0.)          # 重点落地那一刻
             dumb = [t for x, _, t, q, ws in T if q.get("type") != "end" and not any(-.1 <= e - hit(x, ws) <= .6 for e in ev)]
-            say("△" if dumb else "✓", "没有音效的大字：" + ("、".join(dumb) if dumb else "没有，每一组都有"))
+            if kind == ["silk"]:                                      # 「丝滑」的字本来就没有音效，声音只给东西出现、换段落、手的动作
+                say("✓", f"「丝滑」的字不配音效：{len(T) - len(dumb)} 组刚好有声音在旁边，其余安静")
+            else:
+                say("△" if dumb else "✓", "没有音效的大字：" + ("、".join(dumb) if dumb else "没有，每一组都有"))
 
     # 6 数字对资料
     said = [v["say"] for v in p.get("sound", {}).get("voice", []) if v.get("say")]
