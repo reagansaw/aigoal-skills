@@ -49,6 +49,7 @@ AIGOAL 学员用的 Claude skills。装好之后，在 Claude 里打 `/` 选，�
 | `car-edit` | 给实车照片，做新场景图、图生视频、Studio AI Music 原创配乐、渐入、双向车身遮挡和卡点剪辑。马来西亚车检查右舵 | 「用这几张车照做一支 Hype Reel，配乐和剪辑一起做」 |
 | `product-hands` | 好物手持片：贴 Shopee / Lazada / Amazon 商品 link 抓产品影片（插件装一次），或给几张真产品照片，做一支约 10 秒、只露手不露脸的带货短片（打开、倒进去、收纳、冲洗），也做一次几样和空房间布置。一镜一张图再变影片，分清哪几镜要实拍、哪几镜可以用 AI | 「帮我做这个产品的好物片」「不露脸带货」「产品照片变影片」 |
 | `real-estate-edit` | 楼盘片。给照片、效果图、brochure，就做到一支竖屏片：开场大字、空地起楼、hype、位置、进屋、设施、叫人留言。开头有 12 种、字有 12 款（留白、优雅、细字配反相、会亮的 glow 字、华语拼字都有），先给你看图挑，整支片只用一款字；字出来带一点 zoom、一点 shake 和音效。主持人一闪就出现，讲完一闪不见才转场；讲到哪个词，字就出现在头两边；打一下响指，画面掉到空地，或者烧开变成夜景。空屋的家具一件一件飞进来，变成装修好，这一幕镜头一路在走，不会停；华语大字有七种排法，有大有小、有空心，讲到哪个字就出哪个字；附近配套做成小照片卡，讲到哪张插哪张。转场声有低音，跟人声差不多响。配乐用 Studio 的 AI Music（就是 Suno）。镜头一站接一站飞过去，画面、大字、旁白踩在鼓上。缺的画面用 studio 生成，而且照着要剪的运镜去生成（飞去下一站、从门外走进房间、楼一路长上去）。剪完会量每一刀顺不顺、有没有踩到鼓、空屋那一幕走得够不够快、字读不读得到。也做坐着讲的 AI 数字人 podcast，也拆参考片、排拍摄表、剪走拍和航拍、只做大字或转场 | 「帮我做这个盘，素材在这个文件夹」「开头第 5 种，字用留白，歌用酷」「字不够高级，帮我换优雅一点」「楼还没建好，做起楼的画面」「运镜不够顺，帮我重剪」「字用细反，开头弹指掉到空地」「用光字，主持人要闪现，空屋变装修」「做一支华语的，字用拼字，空屋那一幕镜头要一直走」 |
+| `floorplan-tour` | 一张户型图变成走得进去的屋：3D 户型图、像 Matterport 那样一站一站走的网页、第一人称一镜到底的带看片，右上角有会跟着走的小地图。先搭 3D 对准，再用 Studio 把每个站位变成真照片（2–3 房约 3 点），合成一套画面，用真的 3D 相机去拍，走路时东西不会突然有、突然没有。可以放到 `页名.aigoal.ai` | 「用这张户型图做一个走进去看」「layout 变 3D 影片」 |
 | `drama-edit` | 把 AI 生成的片段剪成一支：逐格找下刀的位置、检查接点、对声音、铺音乐，出成片或剪映草稿 | 「接起来看看」「粗剪」 |
 | `read-data` | 看数据：贴上你的片或广告的数字，算出哪一支有用、哪一支该停、下一支拍什么 | 「帮我看数据」「这支广告要不要停」 |
 | `ip-check` | 安装检查：skills、工具、studio 钥匙一样一样查 | 「帮我检查装好了没有」 |
@@ -84,8 +85,8 @@ AIGOAL 学员用的 Claude skills。装好之后，在 Claude 里打 `/` 选，�
 | 工具 | 哪个 skill 要 | Mac | Windows |
 |---|---|---|---|
 | Git for Windows（只有 Windows 要） | 全部：有了它 Claude 在 Windows 跑指令才跟 Mac 一样 | 不用 | `winget install Git.Git` |
-| ffmpeg | video-reverse、drama-edit、real-estate-edit | `brew install ffmpeg` | `winget install Gyan.FFmpeg` |
-| Python 3 | video-reverse、thai-ad（搭画布）、drama-edit、real-estate-edit | `brew install python` | `winget install Python.Python.3.12` |
+| ffmpeg | video-reverse、drama-edit、real-estate-edit、floorplan-tour | `brew install ffmpeg` | `winget install Gyan.FFmpeg` |
+| Python 3 | video-reverse、thai-ad（搭画布）、drama-edit、real-estate-edit、floorplan-tour | `brew install python` | `winget install Python.Python.3.12` |
 | Pillow（Python 画图用的套件） | video-reverse、drama-edit、real-estate-edit、aigoal-social（PNG 转 JPG） | `pip3 install pillow` | `pip install pillow` |
 | Node.js 18 或以上 | video-craft | `brew install node` | `winget install OpenJS.NodeJS.LTS` |
 | 剪映专业版（要自己细修才要） | drama-edit、video-craft | 到 capcut.cn 下载 | 到 capcut.cn 下载 |
@@ -93,6 +94,8 @@ AIGOAL 学员用的 Claude skills。装好之后，在 Claude 里打 `/` 选，�
 | yt-dlp（可选，下载链接） | video-reverse | `brew install yt-dlp` | `winget install yt-dlp.yt-dlp` |
 
 `car-edit` 需要 Studio API Key、生成点数、Python 3.11+、FFmpeg 与 ffprobe。首次由助手按[自动执行说明](skills/car-edit/references/auto.md)准备环境并确认预算。之后提供车照就可以开工。
+
+`floorplan-tour` 第一次用会先问过你，再下载一套 3D 工具（约 500 MB），之后不用再装。只要 3D 户型图不用点数，约 25 分钟；要走动版和 60 秒影片，要 Studio 钥匙、约 3 点、约 2.5 小时，多数时间是电脑自己跑，第一次做最好预留半天。电脑要 8 GB 内存或以上。
 
 `real-estate-edit` 只排拍摄表时不用装工具。做整支片要 ffmpeg 和 Python 的 `numpy`、`opencv-python-headless`、`pillow`，Claude 会在你的项目里自己装。大字用的字体已经附带。要生成画面或配乐才需要 Studio 钥匙和点数，动手前会先报点数。请准备自己的楼盘资料、现状画面和获准使用的效果图。
 
@@ -116,4 +119,4 @@ AIGOAL 学员用的 Claude skills。装好之后，在 Claude 里打 `/` 选，�
 
 ## 版本
 
-0.25.0 · 2026-12-26
+0.26.0 · 2026-12-26

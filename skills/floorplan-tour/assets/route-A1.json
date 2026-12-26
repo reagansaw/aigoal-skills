@@ -1,0 +1,24 @@
+{
+ "start": {"at": "entry", "look": 180},
+ "speed": 0.88, "turn": 44,
+ "steps": [
+  {"go": "bed3", "look": 45},
+  {"look": 335, "dir": "left"},
+  {"go": "hall", "look": 214},
+  {"go": "bed2", "look": 292},
+  {"look": 88, "dir": "right"},
+  {"go": "bath2", "look": 86},
+  {"look": 18, "dir": "left"},
+  {"go": "living", "look": 165},
+  {"go": "wardrobe", "look": 276},
+  {"go": "mbath", "look": 250},
+  {"look": 80, "dir": "right"},
+  {"go": "master", "look": 200},
+  {"look": 352, "dir": "right"},
+  {"go": "living", "look": 96},
+  {"go": "dining", "look": 42},
+  {"look": 150, "dir": "right"},
+  {"go": "window", "look": 178},
+  {"look": 325, "dir": "right"}
+ ]
+}
